@@ -522,8 +522,8 @@ function buildSidePanel() {
         <!-- Centered Download Progress Bar Widget -->
         <div id="apk-modal-progress-wrap" style="display:none;width:100%;flex-direction:column;align-items:center;justify-content:center;gap:10px;margin:12px 0;">
           <span id="apk-modal-progress-txt" style="font-size:12px;font-weight:700;color:#f1f5f9;text-align:center;">Downloading 0%</span>
-          <div style="width:100%;height:6px;background:rgba(255,255,255,0.12);border-radius:99px;overflow:hidden;">
-            <div id="apk-modal-progress-bar" style="width:0%;height:100%;background:linear-gradient(90deg, #7c3aed 0%, #10B981 100%);border-radius:99px;transition:width 0.2s ease;"></div>
+          <div style="width:100%;height:7px;background:rgba(142,116,229,0.18);border-radius:99px;overflow:hidden;">
+            <div id="apk-modal-progress-bar" class="apk-ota-pulse-bar" style="width:0%;height:100%;border-radius:99px;transition:width 0.25s ease;"></div>
           </div>
         </div>
 
