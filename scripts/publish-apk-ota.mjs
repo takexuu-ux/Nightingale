@@ -41,9 +41,14 @@ if (webArgIdx < 0) {
   } catch {}
 }
 
-// Read NATIVE_VERSION_CODE (allow override via CLI flag --native)
+// Read NATIVE_VERSION_CODE from app/build.gradle (allow override via CLI flag --native)
 const nativeArgIdx = args.indexOf('--native');
-let nativeVersionCode = 44;
+let nativeVersionCode = 48;
+try {
+  const gradleTxt = fs.readFileSync(path.join(ANDROID_ROOT, 'app', 'build.gradle'), 'utf8');
+  const m = gradleTxt.match(/versionCode\s+(\d+)/);
+  if (m) nativeVersionCode = Number(m[1]);
+} catch {}
 if (nativeArgIdx >= 0 && args[nativeArgIdx + 1]) {
   nativeVersionCode = Number(args[nativeArgIdx + 1]);
 }

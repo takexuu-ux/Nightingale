@@ -360,6 +360,7 @@ export function initCompanionPet() {
   }
 
   syncPetVisibility();
+  dodgePetTo('bottom-right');
 
   // Natural Blinking Cycle (Every 3.8s, natural 180ms blink)
   setInterval(() => {
@@ -378,7 +379,7 @@ export function initCompanionPet() {
     }
   }, 3800);
 
-  // Tap Interactions: Triggers study focus or cheering expression, sparkles & whispers study quote
+  // Tap Interactions: Triggers study focus or cheering expression, sparkles & shows quick study tip pill
   root.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -386,6 +387,36 @@ export function initCompanionPet() {
     const chosen = expressions[Math.floor(Math.random() * expressions.length)];
     triggerPetReaction(chosen, 2200);
     showKodaSpeech();
+    try {
+      const tips = [
+        'Tip: Review 4x repeated Burns & Oncology essays first!',
+        'Quick Check: Have you practiced Parkland Formula today?',
+        'Stay steady — 25 mins focused reading beats 2 hrs scrolling.',
+        'High-yield: Check University PYQs tab for 16 past papers!'
+      ];
+      let tipEl = document.getElementById('koda-quick-tip');
+      if (!tipEl) {
+        tipEl = document.createElement('div');
+        tipEl.id = 'koda-quick-tip';
+        tipEl.style.cssText = 'position:fixed;right:82px;bottom:98px;max-width:220px;padding:10px 13px;border-radius:14px;background:rgba(20,22,28,0.95);border:1px solid rgba(142,116,229,0.45);color:#f3f4f6;font-size:12px;font-weight:600;line-height:1.4;z-index:8450;box-shadow:0 8px 24px rgba(0,0,0,0.45);transition:opacity 0.25s ease;pointer-events:auto;';
+        document.body.appendChild(tipEl);
+      }
+      if (document.documentElement.getAttribute('data-theme') === 'light') {
+        tipEl.style.background = 'rgba(255,255,255,0.97)';
+        tipEl.style.color = '#0f172a';
+        tipEl.style.borderColor = 'rgba(109,40,217,0.3)';
+      } else {
+        tipEl.style.background = 'rgba(20,22,28,0.95)';
+        tipEl.style.color = '#f3f4f6';
+        tipEl.style.borderColor = 'rgba(142,116,229,0.45)';
+      }
+      tipEl.style.bottom = currentCorner === 'top-right' ? 'auto' : '98px';
+      tipEl.style.top = currentCorner === 'top-right' ? '18px' : 'auto';
+      tipEl.textContent = tips[Math.floor(Math.random() * tips.length)];
+      tipEl.style.opacity = '1';
+      clearTimeout(tipEl._t);
+      tipEl._t = setTimeout(() => { tipEl.style.opacity = '0'; }, 3200);
+    } catch (_) {}
   });
 
   // Smart Context-Aware Dodging: moves to top when user scrolls down

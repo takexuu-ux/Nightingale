@@ -16,6 +16,11 @@
           if (window.AndroidBridge || window.__NNL_ANDROID_APK__ || (navigator.userAgent && /NightingaleAndroid/i.test(navigator.userAgent))) {
             document.documentElement.classList.add('is-native-android-apk');
           }
+          var isGuest = localStorage.getItem('nnl_guest_mode') === 'true' || localStorage.getItem('nnl_access_token') === 'GUEST_OPEN_ACCESS';
+          var token = localStorage.getItem('token') || localStorage.getItem('nnl_access_token') || localStorage.getItem('nnl_auth_token') || (isGuest ? 'GUEST_OPEN_ACCESS' : null);
+          if (token || isGuest) {
+            document.documentElement.classList.add('is-logged-in');
+          }
         } catch(e) {}
       })();
     </script>

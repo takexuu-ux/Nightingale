@@ -413,6 +413,7 @@ function normalizeSubjectsList(rawSubjects) {
 // Fetch subjects & notes with instant verified catalog + live API sync when refreshed
 async function loadNotesRepository(forceReload = false) {
   const token = localStorage.getItem('nnl_access_token');
+  const isGuest = localStorage.getItem('nnl_guest_mode') === 'true' || token === 'GUEST_OPEN_ACCESS';
   const planId = getPlanIdForBatch(activeBatch);
   const batchId = getBatchIdForBatch(activeBatch);
   const cacheKey = `nnl_notes_cache_v6_${batchId}`;
@@ -420,6 +421,12 @@ async function loadNotesRepository(forceReload = false) {
   // Seed all 14 verified subjects (1,319 PDFs) immediately for instant render
   seedVerifiedMasterCatalog();
   allSubjects = normalizeSubjectsList([...OPEN_ACCESS_SUBJECTS]);
+
+  if (!token || isGuest) {
+    renderSubjectCards();
+    updateTotalStats();
+    return;
+  }
 
   if (token && !forceReload) {
     try {
@@ -1038,10 +1045,11 @@ async function openSubjectView(subject) {
   let notes = subjectNotesMap.get(String(subject.id));
   if (!notes || (String(subject.id) !== String(MEDICINE_SUBJECT.id) && notes.length === 0)) {
     const token = localStorage.getItem('nnl_access_token');
+    const isGuest = localStorage.getItem('nnl_guest_mode') === 'true' || token === 'GUEST_OPEN_ACCESS';
     if (String(subject.id) === String(MEDICINE_SUBJECT.id)) {
       notes = [...MEDICINE_MASTER_NOTES];
       subjectNotesMap.set(String(subject.id), notes);
-    } else if (token) {
+    } else if (token && !isGuest) {
       if (notesDocList) {
         notesDocList.innerHTML = `
           <div class="cp-loading" style="padding: 4rem 2rem; text-align: center;">

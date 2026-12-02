@@ -2913,7 +2913,33 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
   }
 
   const token = localStorage.getItem('nnl_access_token');
+  const isGuest = localStorage.getItem('nnl_guest_mode') === 'true' || token === 'GUEST_OPEN_ACCESS';
   if (!token) return;
+
+  if (isGuest) {
+    classesData = [];
+    classesFetched = true;
+    updateHeroGreeting();
+    renderContinueWatchingSection();
+    renderBatchSelector();
+    if (activeTab === 'live') {
+      const datePickerWrap = document.getElementById('apk-date-picker-wrap');
+      if (datePickerWrap) {
+        datePickerWrap.classList.remove('hide');
+        datePickerWrap.style.display = 'flex';
+      }
+      renderHomeDateCalendar([], false);
+    } else {
+      renderClasses([]);
+    }
+    if (dashboardLoader) dashboardLoader.classList.add('hide');
+    if (refetchBtn) {
+      refetchBtn.classList.remove('spinning');
+      refetchBtn.disabled = false;
+    }
+    checkPreloaderCompletion();
+    return;
+  }
 
   // Auto-sync batches & test series in background
   fetchAndSyncUserBatches();
@@ -3036,14 +3062,22 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
         url = `${API_BASE}/cms/v2/live_classes_recordings/`;
       }
 
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Accept': 'application/json',
-          'Content-Type': 'application/json'
-        }
-      });
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      let response;
+      try {
+        response = await fetch(url, {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Accept': 'application/json',
+            'Content-Type': 'application/json'
+          },
+          signal: controller.signal
+        });
+      } finally {
+        clearTimeout(timeoutId);
+      }
 
       if (response.status === 401 || response.status === 403) {
         const refreshed = await refreshAccessToken();
@@ -3052,7 +3086,7 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
           return;
         }
         clearAlert();
-        handleLogout();
+        if (!isGuest) handleLogout();
         return;
       }
 

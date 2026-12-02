@@ -494,8 +494,15 @@ function buildSidePanel() {
     }
   }
 
-  function showUpdatePromptModal(type, versionStr) {
+  function showUpdatePromptModal(type, versionStr, forceShow = false) {
     if (document.getElementById('apk-update-prompt-modal')) return;
+    if (!forceShow) {
+      try {
+        if (sessionStorage.getItem('nnl_ota_dismissed_ver') === versionStr || sessionStorage.getItem('nnl_ota_applied_ver') === versionStr) {
+          return;
+        }
+      } catch (_) {}
+    }
     const isApk = (type === 'apk');
     const modal = document.createElement('div');
     modal.id = 'apk-update-prompt-modal';
@@ -533,7 +540,10 @@ function buildSidePanel() {
     const downloadBtn = modal.querySelector('#apk-update-modal-download');
     const dismissBtn = modal.querySelector('#apk-update-modal-dismiss');
 
-    dismissBtn?.addEventListener('click', () => modal.remove());
+    dismissBtn?.addEventListener('click', () => {
+      try { sessionStorage.setItem('nnl_ota_dismissed_ver', versionStr); } catch (_) {}
+      modal.remove();
+    });
 
     updateBtn?.addEventListener('click', async () => {
       updateBtn.disabled = true;
@@ -570,6 +580,7 @@ function buildSidePanel() {
           const applyJson = await applyRes.json();
           clearInterval(progressInterval);
           if (applyJson.ok) {
+            try { sessionStorage.setItem('nnl_ota_applied_ver', pendingVersionStr); } catch (_) {}
             if (progressTxt) progressTxt.textContent = '100% Complete (Restarting...)';
             if (progressBar) progressBar.style.width = '100%';
             setTimeout(() => window.location.reload(), 450);
@@ -595,6 +606,16 @@ function buildSidePanel() {
   const sideCheckIcon = panel.querySelector('#apk-side-check-icon');
 
   async function performOtaCheck(isAuto = false) {
+    const isNativeApk = Boolean(window.AndroidBridge || window.__NNL_ANDROID_APK__ || (navigator.userAgent && /NightingaleAndroid/i.test(navigator.userAgent)));
+    if (isAuto) {
+      if (!isNativeApk) return;
+      try {
+        if (sessionStorage.getItem('nnl_ota_checked_session') === '1') return;
+        sessionStorage.setItem('nnl_ota_checked_session', '1');
+      } catch (_) {}
+    } else {
+      try { sessionStorage.removeItem('nnl_ota_dismissed_ver'); } catch (_) {}
+    }
     if (sideCheckBtn && !isAuto) {
       sideCheckBtn.disabled = true;
       // Show ONLY a minimal circular loader with NO text
@@ -633,7 +654,7 @@ function buildSidePanel() {
             sideCheckBtn.style.color = '#ffffff';
           }
           if (sideDownloadBtn) sideDownloadBtn.style.display = 'none';
-          showUpdatePromptModal('web', pendingVersionStr);
+          showUpdatePromptModal('web', pendingVersionStr, !isAuto);
         } else if (hasNative) {
           updatePendingType = 'apk';
           pendingVersionStr = `v1.0.${data.remoteNativeVersionCode}`;
@@ -653,7 +674,7 @@ function buildSidePanel() {
           if (sideDownloadBtn) {
             sideDownloadBtn.style.display = 'inline-flex';
           }
-          showUpdatePromptModal('apk', pendingVersionStr);
+          showUpdatePromptModal('apk', pendingVersionStr, !isAuto);
         } else {
           updatePendingType = null;
           if (sideVerTag) {

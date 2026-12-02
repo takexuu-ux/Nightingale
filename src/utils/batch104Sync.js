@@ -515,7 +515,8 @@ export async function syncBatchLive(batchId = 104, { force = false, onUpdate } =
   const cfg = BATCH_CONFIGS[id] || BATCH_CONFIGS[103];
   const baselineState = getBatchBaselineState(id);
   const token = localStorage.getItem('nnl_access_token');
-  if (!token) {
+  const isGuest = localStorage.getItem('nnl_guest_mode') === 'true' || token === 'GUEST_OPEN_ACCESS';
+  if (!token || isGuest) {
     return { status: 'no-auth', ...baselineState, newNotes: 0, newTests: 0 };
   }
 
