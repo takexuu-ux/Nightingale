@@ -300,6 +300,8 @@ function attachUpdateTriggers(checkFn) {
 }
 
 export function initApkOtaUpdater() {
+  // Unified OTA is handled exclusively by src/apk/apk-shell.js to prevent duplicate update checks/prompts.
+  return;
   if (initialized || typeof window === 'undefined') return;
   initialized = true;
 
