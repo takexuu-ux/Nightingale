@@ -443,7 +443,7 @@
                 if (!sec || !grid) return;
                 var dp = Math.min(99, Math.max(1, Math.round(target.percent || 1)));
                 var timeLbl = target.currentTime > 5 ? curF + ' (' + dp + '%)' : dp + '% Watched';
-                grid.innerHTML = '<div class="continue-watching-card minimal-resume-card" data-rec-id="' + target.recId + '" role="button" tabindex="0">' +
+                grid.innerHTML = '<div class="continue-watching-card minimal-resume-card" data-rec-id="' + target.recId + '" data-pct="' + dp + '" role="button" tabindex="0">' +
                   '<div class="resume-card-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div>' +
                   '<div class="resume-card-body">' +
                     '<div class="resume-card-top-row">' +

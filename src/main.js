@@ -3440,49 +3440,11 @@ function renderHomeDateCalendar(poolClasses, isLoading = false) {
         classListContainer.appendChild(createClassCard(c, isLiveNow, isStartingSoon));
       });
     } else {
-      // If selected date is today and there are no classes scheduled for today,
-      // but poolClasses has future/upcoming classes, gracefully show the upcoming lectures
-      // with a clear, elegant subtitle so the screen is never dead or confusing!
-      const upcomingClasses = isToday && poolClasses && poolClasses.length > 0
-        ? poolClasses.filter(c => {
-            const start = parseApiDate(c.start || c.startTime || '');
-            return !isNaN(start.getTime()) && start.getTime() > now.getTime();
-          }).sort((a, b) => {
-            const aT = parseApiDate(a.start || a.startTime || '').getTime();
-            const bT = parseApiDate(b.start || b.startTime || '').getTime();
-            return aT - bT;
-          })
-        : [];
-
-      if (isToday && upcomingClasses.length > 0) {
-        if (emptyState) emptyState.classList.add('hide');
-        classListContainer.classList.remove('hide');
-        classListContainer.style.display = '';
-
-        const notice = document.createElement('div');
-        notice.style.cssText = 'grid-column: 1 / -1; width: 100%; padding: 14px 18px; margin-bottom: 12px; background: rgba(124, 58, 237, 0.08); border: 1px solid rgba(124, 58, 237, 0.2); border-radius: 14px; color: var(--text-secondary); font-size: 13px; display: flex; align-items: center; gap: 10px;';
-        notice.innerHTML = `
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A78BFA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="8" x2="12" y2="12"></line>
-            <line x1="12" y1="16" x2="12.01" y2="16"></line>
-          </svg>
-          <span>No live classes scheduled for today. Displaying upcoming schedule below:</span>
-        `;
-        classListContainer.appendChild(notice);
-
-        upcomingClasses.forEach(c => {
-          const start = parseApiDate(c.start || c.startTime || '');
-          const isStartingSoon = (start - now) <= 30 * 60 * 1000;
-          classListContainer.appendChild(createClassCard(c, false, isStartingSoon));
-        });
-      } else {
-        classListContainer.classList.add('hide');
-        if (emptyState) {
-          emptyState.classList.remove('hide');
-          const emptyTitle = emptyState.querySelector('.apk-empty-title');
-          if (emptyTitle) emptyTitle.textContent = isToday ? 'No classes scheduled for today' : `No lectures scheduled on ${dayNames[targetDate.getDay()]}, ${targetDate.getDate()} ${monthNames[targetDate.getMonth()]}`;
-        }
+      classListContainer.classList.add('hide');
+      if (emptyState) {
+        emptyState.classList.remove('hide');
+        const emptyTitle = emptyState.querySelector('.apk-empty-title');
+        if (emptyTitle) emptyTitle.textContent = isToday ? 'No classes scheduled for today' : `No lectures scheduled on ${dayNames[targetDate.getDay()]}, ${targetDate.getDate()} ${monthNames[targetDate.getMonth()]}`;
       }
     }
   }
@@ -4206,10 +4168,18 @@ function renderContinueWatchingSection() {
     return;
   }
 
+  // Prevent refresh jitter if hydrateInstantResumeCard already rendered the exact same card
+  const displayPct = Math.min(99, Math.max(1, pct));
+  const existingCard = grid.querySelector('.minimal-resume-card');
+  if (existingCard && existingCard.getAttribute('data-rec-id') === recId && existingCard.getAttribute('data-pct') === String(displayPct)) {
+    section.classList.remove('hide');
+    section.style.display = 'block';
+    return;
+  }
+
   section.classList.remove('hide');
   section.style.display = 'block';
 
-  const displayPct = Math.min(99, Math.max(1, pct));
   const curTimeFormatted = formatWatchTime(curTime);
   const durFormatted = item.duration ? formatWatchTime(item.duration) : '';
   const timeLabel = curTime > 5 && durFormatted
@@ -4217,7 +4187,7 @@ function renderContinueWatchingSection() {
     : `${displayPct}% Watched`;
 
   grid.innerHTML = `
-    <div class="continue-watching-card minimal-resume-card" data-rec-id="${escapeHtml(recId)}" role="button" tabindex="0">
+    <div class="continue-watching-card minimal-resume-card" data-rec-id="${escapeHtml(recId)}" data-pct="${displayPct}" role="button" tabindex="0">
       <div class="resume-card-icon" aria-hidden="true">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
       </div>
