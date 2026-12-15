@@ -172,6 +172,7 @@
         justify-content: center;
         gap: 8px;
         margin: 4px auto 12px auto;
+        box-sizing: border-box;
       }
       .apk-date-picker-bar {
         width: 100%;
@@ -180,8 +181,15 @@
         align-items: center;
         gap: 8px;
         overflow-x: auto;
-        padding: 4px 2px 8px 2px;
+        padding: 4px 16px 8px 16px;
         box-sizing: border-box;
+      }
+      @media (max-width: 767px) {
+        .apk-date-picker-wrap {
+          width: 100vw;
+          max-width: 100vw;
+          margin: 4px calc(50% - 50vw) 12px calc(50% - 50vw);
+        }
       }
       .apk-date-pill {
         flex: 0 0 auto;

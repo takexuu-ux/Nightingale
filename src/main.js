@@ -1366,7 +1366,7 @@ function stopZoomIframeAutomation() {
 
 // Initialize and join embedded Zoom meeting
 async function joinEmbeddedClassroom(classId, title, instructorName) {
-  const token = localStorage.getItem('nnl_access_token');
+  const token = getRealAccessToken();
   try {
     let meetingId = '';
     let passcode = '';
@@ -3753,15 +3753,13 @@ async function resumeLecture(recId, btnEl) {
   } catch (e) {}
   const map = getWatchHistory();
   const item = map[String(recId)] || {};
-  const tk = localStorage.getItem('nnl_access_token') || '';
+  const tk = getRealAccessToken() || '';
 
   if (btnEl) {
     btnEl.disabled = true;
     btnEl.innerHTML = '<span class="spinner" style="width:12px;height:12px;border-width:2px;display:inline-block;margin-right:6px;vertical-align:middle;"></span><span>Opening...</span>';
   }
 
-  let currentOtp = item.otp || '';
-  let currentPb = item.playbackInfo || '';
   let resolvedPdfUrl = item.notePdfUrl || '';
   let resolvedPdfTitle = item.notePdfTitle || (item.title ? `${item.title} Notes` : 'Class Notes PDF');
   let resolvedTestId = item.testId || '';
@@ -3790,8 +3788,6 @@ async function resumeLecture(recId, btnEl) {
                   if (found.testTitle) resolvedTestTitle = found.testTitle;
                   if (!resolvedTitle && found.title) resolvedTitle = found.title;
                   if (!resolvedInstructor && found.instructor) resolvedInstructor = found.instructor;
-                  if (!currentOtp && found.otp) currentOtp = found.otp;
-                  if (!currentPb && found.playbackInfo) currentPb = found.playbackInfo;
                   break;
                 }
               }
@@ -3802,39 +3798,12 @@ async function resumeLecture(recId, btnEl) {
     } catch (_) {}
   }
 
-  // 1. If we already have a valid OTP & playbackInfo, launch native Android player directly
-  if (currentOtp && currentPb && window.AndroidVideoBridge && typeof window.AndroidVideoBridge.playVideoWithAuth === 'function') {
-    try {
-      window.AndroidVideoBridge.playVideoWithAuth(
-        currentOtp,
-        currentPb,
-        resolvedTitle,
-        resolvedInstructor,
-        String(recId),
-        tk,
-        true,
-        resolvedPdfUrl,
-        resolvedPdfTitle,
-        seekSec,
-        resolvedTestId,
-        resolvedTestTitle
-      );
-      if (btnEl) {
-        btnEl.disabled = false;
-        btnEl.innerHTML = '<svg width="11" height="11" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><span>Resume</span>';
-      }
-      return;
-    } catch (err) {
-      console.warn('Native video resume fallback:', err);
-    }
-  }
-
-  // 2. In Android APK, launch native player with all resolved PDF and test attachments
+  // Always let VdoPlayerActivity obtain a fresh single-use OTP right before playback
   if (window.AndroidVideoBridge && typeof window.AndroidVideoBridge.playVideoWithAuth === 'function') {
     try {
       window.AndroidVideoBridge.playVideoWithAuth(
-        currentOtp || '',
-        currentPb || '',
+        '',
+        '',
         resolvedTitle,
         resolvedInstructor,
         String(recId),
@@ -4367,12 +4336,39 @@ function createClassCard(c, isCurrentlyLive) {
   );
 
   let buttonsHtml = '';
+  const registerClassAutoPlayItem = (targetRecId) => {
+    try {
+      window.__nnlClassAutoPlayMap = window.__nnlClassAutoPlayMap || {};
+      const key = String(targetRecId);
+      window.__nnlClassAutoPlayMap[key] = {
+        id: key,
+        title: c.title || 'Recorded Lecture',
+        instructor: c.instructor || c.teacher?.name || c.faculty?.name || 'NNL Faculty',
+        subject: c.subject?.title || c.subject_name || c.subject || '',
+        vdoCipherId: c.vdoCipherId || c.vdocipher_id || '',
+        notePdfUrl: c.notePdfUrl || c.pdf || c.notes_pdf || '',
+        notePdfTitle: c.notePdfTitle || `${c.title || 'Lecture'} Notes`,
+        videoUrl: c.videoUrl || c.video_url || '',
+        isBatch103: true
+      };
+      window.__nnlWatchRecordedClass = (k) => {
+        const payload = window.__nnlClassAutoPlayMap?.[String(k)];
+        if (payload) {
+          try { sessionStorage.setItem('nnl_auto_play_item', JSON.stringify(payload)); } catch {}
+        }
+        try { sessionStorage.setItem('nnl_auto_play_rec_id', String(k)); } catch {}
+        window.location.href = `/all-videos.html?autoPlay=${encodeURIComponent(k)}`;
+      };
+    } catch {}
+  };
   if (activeTab === 'recordings') {
     const recordingId = c.recordingId || c.recordings?.[0]?.id || c.vdoCipherId || '';
     if (recordingId || c.id) {
+      const targetRecId = String(recordingId || c.id);
+      registerClassAutoPlayItem(targetRecId);
       buttonsHtml = `
         <div style="margin-top: 0.85rem; width: 100%;">
-          <button class="btn btn-primary" onclick="window.location.href='/all-videos.html?autoPlay=${encodeURIComponent(c.id || recordingId)}'" style="width: 100%;">
+          <button class="btn btn-primary" onclick="window.__nnlWatchRecordedClass('${targetRecId.replace(/'/g, "\\'")}')" style="width: 100%;">
             <span>Watch Recording</span>
           </button>
         </div>
@@ -4398,9 +4394,11 @@ function createClassCard(c, isCurrentlyLive) {
     } else if (hasEnded) {
       const recordingId = c.recordingId || c.recordings?.[0]?.id || c.vdoCipherId || '';
       if (recordingId) {
+        const targetRecId = String(recordingId || c.id);
+        registerClassAutoPlayItem(targetRecId);
         buttonsHtml = `
           <div style="margin-top: 0.85rem; width: 100%;">
-            <button class="btn btn-primary" onclick="window.location.href='/all-videos.html?autoPlay=${encodeURIComponent(c.id || recordingId)}'" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px;">
+            <button class="btn btn-primary" onclick="window.__nnlWatchRecordedClass('${targetRecId.replace(/'/g, "\\'")}')" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px;">
               <svg width="12" height="12" fill="currentColor" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
               <span>Watch Recording</span>
             </button>
@@ -6231,10 +6229,11 @@ function openRecordingPlayer(recording) {
     bodyEl.appendChild(loader);
     
     fetchFreshVdoCipherOtp(recId, { isBatch103: true })
+      .catch(() => fetchFreshVdoCipherOtp(recId, { isBatch103: false }))
       .then(data => {
         if (loader) loader.remove();
         if (data && data.otp && data.playbackInfo) {
-          const tk = localStorage.getItem('nnl_access_token') || '';
+          const tk = getRealAccessToken() || '';
           if (window.AndroidVideoBridge && typeof window.AndroidVideoBridge.playVideoWithAuth === 'function') {
             viewer.classList.add('hide');
             try {
@@ -6278,7 +6277,7 @@ function openRecordingPlayer(recording) {
           iframe.setAttribute('allowfullscreen', 'true');
           iframe.setAttribute('webkitallowfullscreen', 'true');
           iframe.setAttribute('mozallowfullscreen', 'true');
-          iframe.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+          iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
           bodyEl.appendChild(iframe);
         } else {
           fallbackDirectPlayback(recording);

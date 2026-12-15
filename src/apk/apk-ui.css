@@ -167,7 +167,7 @@ html {
   width: 100%;
   max-width: 100%;
   min-height: 100%;
-  overflow-x: hidden !important;
+  overflow-x: clip !important;
   background: var(--bg-canvas);
 }
 
@@ -177,7 +177,7 @@ body {
   width: 100%;
   max-width: 100%;
   min-height: 100vh;
-  overflow-x: hidden !important;
+  overflow-x: clip !important;
   background-color: var(--bg-canvas) !important;
   background-image: var(--bg-canvas-grad) !important;
   background-attachment: fixed !important;
@@ -910,11 +910,26 @@ body.is-logged-in #apk-date-picker-wrap,
   max-width: 100% !important;
   min-height: 54px !important;
   gap: 8px !important;
-  padding: 4px 4px 8px 4px !important;
+  padding: 4px 16px 8px 16px !important;
   box-sizing: border-box !important;
   overflow-x: auto !important;
   scrollbar-width: none !important;
   -webkit-overflow-scrolling: touch !important;
+}
+
+@media (max-width: 767px) {
+  body.is-logged-in #apk-date-picker-wrap,
+  #classroom-dashboard:not(.hide) #apk-date-picker-wrap,
+  .apk-date-picker-wrap {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    margin: 4px calc(50% - 50vw) 12px calc(50% - 50vw) !important;
+  }
+
+  #apk-date-picker-bar,
+  .apk-date-picker-bar {
+    padding: 4px 16px 8px 16px !important;
+  }
 }
 
 #apk-date-status-bar:not(.hide),
@@ -6646,6 +6661,40 @@ body.is-logged-in #apk-date-picker-wrap,
   box-sizing: border-box !important;
 }
 
+.apk-date-picker-bar {
+  width: 100% !important;
+  max-width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  overflow-x: auto !important;
+  padding: 4px 16px 8px 16px !important;
+  scrollbar-width: none !important;
+  -webkit-overflow-scrolling: touch !important;
+  border: none !important;
+  box-sizing: border-box !important;
+  margin: 0 auto !important;
+}
+
+@media (max-width: 767px) {
+  body.is-logged-in #apk-date-picker-wrap,
+  #classroom-dashboard:not(.hide) #apk-date-picker-wrap,
+  .apk-date-picker-wrap {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    margin: 4px calc(50% - 50vw) 12px calc(50% - 50vw) !important;
+  }
+
+  #apk-date-picker-bar,
+  .apk-date-picker-bar {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 4px 16px 8px 16px !important;
+    justify-content: flex-start !important;
+  }
+}
+
 @media (min-width: 768px) {
   .container:not(.hide),
   .container:has(#cyber-hero.hide):not(.hide),
@@ -6660,6 +6709,8 @@ body.is-logged-in #apk-date-picker-wrap,
     align-items: center !important;
   }
 
+  body.is-logged-in #apk-date-picker-wrap,
+  #classroom-dashboard:not(.hide) #apk-date-picker-wrap,
   .apk-date-picker-wrap {
     width: 100% !important;
     max-width: 100% !important;
@@ -6668,27 +6719,12 @@ body.is-logged-in #apk-date-picker-wrap,
     justify-content: center !important;
   }
 
+  #apk-date-picker-bar,
   .apk-date-picker-bar {
     justify-content: center !important;
     padding-left: 0 !important;
     padding-right: 0 !important;
   }
-}
-
-.apk-date-picker-bar {
-  width: 100% !important;
-  max-width: 100% !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: flex-start !important;
-  gap: 8px !important;
-  overflow-x: auto !important;
-  padding: 4px 2px 8px 2px !important;
-  scrollbar-width: none !important;
-  -webkit-overflow-scrolling: touch !important;
-  border: none !important;
-  box-sizing: border-box !important;
-  margin: 0 auto !important;
 }
 
 @media (min-width: 1024px) {
@@ -8323,12 +8359,33 @@ body.is-logged-in #apk-date-picker-wrap,
   width: 100% !important;
 }
 
+.recording-viewer-card:has(iframe) .recording-viewer-body,
+.recording-viewer-card:has(video:not(.hide)) .recording-viewer-body {
+  padding: 0 !important;
+  background: #000 !important;
+  width: 100% !important;
+  aspect-ratio: 16 / 9 !important;
+  min-height: 220px !important;
+  max-height: 75vh !important;
+}
+
+#recording-cipher-iframe {
+  width: 100% !important;
+  height: 100% !important;
+  display: block !important;
+  border: none !important;
+}
+
 .recording-no-url {
   width: 100% !important;
   display: flex !important;
   flex-direction: column !important;
   align-items: center !important;
   text-align: center !important;
+}
+
+.recording-no-url.hide {
+  display: none !important;
 }
 
 .rec-app-notice-icon {

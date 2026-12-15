@@ -7,9 +7,14 @@ import { BATCH_8_ID, BATCH_8_SUBJECTS, BATCH_8_BASELINE_SYNC } from '../data/bat
 import { BATCH_69_ID, BATCH_69_SUBJECTS, BATCH_69_BASELINE_SYNC } from '../data/batch69FastTrackData.js';
 import { BATCH_103_ID, BATCH_103_SUBJECTS, BATCH_103_BASELINE_SYNC } from '../data/batch103HinglishData.js';
 import { BATCH_104_ID, BATCH_104_SUBJECTS, BATCH_104_BASELINE_SYNC } from '../data/batch104EnglishData.js';
+import { GUEST_TOKEN_VALUE, clearGuestFlags, getRealAccessToken, isGuestSession } from './authSession.js';
 
 const API_BASE = '/api';
 const SYNC_COOLDOWN_MS = 3 * 60 * 1000;
+
+function isGenuineJwt(tk) {
+  return Boolean(tk && tk !== GUEST_TOKEN_VALUE && tk !== 'GUEST_DEMO_TOKEN');
+}
 
 export function hydrateAndroidAuthSession() {
   try {
@@ -17,13 +22,14 @@ export function hydrateAndroidAuthSession() {
       const raw = window.AndroidAuthBridge.getSessionJson();
       if (raw) {
         const saved = JSON.parse(raw);
-        if (saved.access) {
+        if (isGenuineJwt(saved.access)) {
+          clearGuestFlags();
           localStorage.setItem('nnl_access_token', saved.access);
         }
         if (saved.refresh) {
           localStorage.setItem('nnl_refresh_token', saved.refresh);
         }
-        if (saved.phone && !localStorage.getItem('nnl_phone')) {
+        if (saved.phone && saved.phone !== 'Guest Student' && !localStorage.getItem('nnl_phone')) {
           localStorage.setItem('nnl_phone', saved.phone);
         }
         if (saved.deviceId && !localStorage.getItem('nnl_device_id')) {
@@ -135,7 +141,7 @@ export async function refreshAccessToken() {
 
 export async function fetchWithAutoAuth(pathOrUrl, options = {}) {
   hydrateAndroidAuthSession();
-  let token = localStorage.getItem('nnl_access_token');
+  let token = getRealAccessToken();
   if (!token) return null;
 
   const targetUrl = String(pathOrUrl || '').startsWith('http')
@@ -157,7 +163,8 @@ export async function fetchWithAutoAuth(pathOrUrl, options = {}) {
   if (res.status === 401 || res.status === 403) {
     const refreshed = await refreshAccessToken();
     if (refreshed) {
-      token = localStorage.getItem('nnl_access_token');
+      token = getRealAccessToken();
+      if (!token) return res;
       res = await fetchWithTimeout(targetUrl, {
         cache: 'no-store',
         ...options,
@@ -187,10 +194,18 @@ export async function fetchFreshVdoCipherOtp(recId, { isBatch103 = false } = {})
   for (const ep of endpoints) {
     try {
       const bust = `${ep}${ep.includes('?') ? '&' : '?'}_ts=${Date.now()}`;
-      const res = await fetchWithAutoAuth(bust, {
+      let res = await fetchWithAutoAuth(bust, {
         cache: 'no-store',
         headers: { 'Cache-Control': 'no-cache, no-store', 'Pragma': 'no-cache' }
       });
+      if (res && res.status === 405) {
+        res = await fetchWithAutoAuth(bust, {
+          method: 'POST',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache, no-store' },
+          body: JSON.stringify({})
+        });
+      }
       if (!res) {
         lastStatus = 401;
         continue;
@@ -514,9 +529,8 @@ export async function syncBatchLive(batchId = 104, { force = false, onUpdate } =
   const id = BATCH_CONFIGS[num] ? num : (num === 104 ? 104 : 103);
   const cfg = BATCH_CONFIGS[id] || BATCH_CONFIGS[103];
   const baselineState = getBatchBaselineState(id);
-  const token = localStorage.getItem('nnl_access_token');
-  const isGuest = localStorage.getItem('nnl_guest_mode') === 'true' || token === 'GUEST_OPEN_ACCESS';
-  if (!token || isGuest) {
+  const token = getRealAccessToken();
+  if (!token || isGuestSession()) {
     return { status: 'no-auth', ...baselineState, newNotes: 0, newTests: 0 };
   }
 

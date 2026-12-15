@@ -5,6 +5,7 @@ import { MEDICINE_MASTER_NOTES } from './data/medicineNotes.js';
 import { MASTER_NOTES_BY_SUBJECT } from './data/allSubjectsNotes.js';
 import { ALL_VIDEO_SUBJECTS, PRESEEDED_VIDEOS_BY_SUBJECT, ALL_VIDEOS_TOTALS } from './data/allVideosCatalog.js';
 import { BATCH_103_SUBJECTS } from './data/batch103HinglishData.js';
+import { getRealAccessToken, clearGuestFlags } from './utils/authSession.js';
 import { getBatchBaselineState, syncBatchLive, getBatchIdFromName, fetchWithAutoAuth, fetchFreshVdoCipherOtp, fetchOfflineVdoCipherOtp, hydrateAndroidAuthSession } from './utils/batch104Sync.js';
 import { IS_HINGLISH_APK, getPdfPreviewSrc } from './config/appMode.js';
 import {
@@ -834,7 +835,7 @@ async function fetchSubjectVideosOnDemand(sub, force = false) {
     } catch {}
   }
 
-  const token = localStorage.getItem('nnl_access_token');
+  const token = getRealAccessToken();
   if (!token) {
     sub.__lastLoadError = 'auth';
     return [];
@@ -1348,7 +1349,7 @@ async function openRecordingPlayer(recording) {
   // If in native Android app, directly launch native player with zero flicker / web popup
   if (window.AndroidVideoBridge && typeof window.AndroidVideoBridge.playVideoWithAuth === 'function') {
     hydrateAndroidAuthSession();
-    const tk = localStorage.getItem('nnl_access_token') || '';
+    const tk = getRealAccessToken() || '';
     const pdfUrl = recording.notePdfUrl || '';
     const pdfTitle = recording.notePdfTitle || (recording.title ? `${recording.title} Notes` : 'Class Notes PDF');
 
@@ -1357,8 +1358,6 @@ async function openRecordingPlayer(recording) {
       instructor: recording.instructor,
       subject: currentOpenSubject?.title || recording.subject || '',
       thumb: recording.thumb || recording.thumbnails?.[0]?.url || '',
-      otp: recording.otp || '',
-      playbackInfo: recording.playbackInfo || '',
       notePdfUrl: pdfUrl,
       notePdfTitle: pdfTitle,
       testId: recording.testId || '',
@@ -1366,12 +1365,13 @@ async function openRecordingPlayer(recording) {
       percent: Math.max(1, getLectureProgress(recId)?.percent || 1)
     });
 
-    let currentOtp = recording.otp || '';
-    let currentPb = recording.playbackInfo || '';
+    // Always request a fresh single-use VdoCipher OTP; stale OTPs trigger 2031 playback failures
+    let currentOtp = '';
+    let currentPb = '';
 
-    if ((!currentOtp || !currentPb) && recId) {
+    if (recId) {
       try {
-        const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 2200));
+        const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 4500));
         const fetchPromise = fetchFreshVdoCipherOtp(recId, { isBatch103: isBatch }).catch(() =>
           fetchFreshVdoCipherOtp(recId, { isBatch103: !isBatch })
         );
@@ -1379,8 +1379,6 @@ async function openRecordingPlayer(recording) {
         if (fresh && fresh.otp && fresh.playbackInfo) {
           currentOtp = fresh.otp;
           currentPb = fresh.playbackInfo;
-          recording.otp = currentOtp;
-          recording.playbackInfo = currentPb;
         }
       } catch (e) {
         console.warn('[Videos] Pre-fetch OTP race passed to native:', e);
@@ -1394,8 +1392,6 @@ async function openRecordingPlayer(recording) {
         instructor: recording.instructor || 'NNL Faculty',
         subject: currentOpenSubject?.title || recording.subject || '',
         thumb: recording.thumb || recording.thumbnails?.[0]?.url || '',
-        otp: currentOtp || recording.otp || '',
-        playbackInfo: currentPb || recording.playbackInfo || '',
         notePdfUrl: pdfUrl,
         notePdfTitle: pdfTitle,
         testId: recording.testId || '',
@@ -1501,8 +1497,6 @@ async function openRecordingPlayer(recording) {
     instructor: recording.instructor,
     subject: currentOpenSubject?.title || recording.subject || '',
     thumb: recording.thumb || recording.thumbnails?.[0]?.url || '',
-    otp: recording.otp || '',
-    playbackInfo: recording.playbackInfo || '',
     notePdfUrl: recording.notePdfUrl || '',
     notePdfTitle: recording.notePdfTitle || (recording.title ? `${recording.title} Notes` : 'Class Notes PDF'),
     testId: recording.testId || '',
@@ -1510,32 +1504,37 @@ async function openRecordingPlayer(recording) {
     percent: Math.max(1, getLectureProgress(recId)?.percent || 1)
   });
 
-  // Web Browser Check: If on web browser without native DRM bridge and without direct videoUrl,
-  // immediately surface clean study notes access without trapping user in endless spinner.
-  const isWebBrowser = typeof window !== 'undefined' && !window.AndroidVideoBridge && !hasNativeOfflineBridge();
-  if (isWebBrowser && !recording.videoUrl) {
+  const activeToken = getRealAccessToken();
+  const hasNativeBridge = typeof window !== 'undefined' && (window.AndroidVideoBridge || hasNativeOfflineBridge());
+  if (!hasNativeBridge && !activeToken && !recording.videoUrl) {
     loader.remove();
     if (noUrlEl) {
       const errTitle = document.getElementById('recording-error-title');
       const errDesc = document.getElementById('recording-error-desc');
-      if (errTitle) errTitle.textContent = recording.notePdfUrl ? 'Android App Video Lecture' : 'Nightingale App Player';
+      if (errTitle) errTitle.textContent = 'Login Required to Watch';
       if (errDesc) {
         errDesc.innerHTML = recording.notePdfUrl
-          ? `Video streaming is exclusive to the Nightingale Android app.<br><span style="color:var(--text-secondary);font-weight:500;">Access the complete accompanying study notes and materials below:</span>`
-          : 'Video streaming is exclusive to the Nightingale Android app.';
+          ? `Please log in with your registered mobile number to stream this class.<br><span style="color:var(--text-secondary);font-weight:500;">Study notes are available below:</span>`
+          : 'Please log in with your registered mobile number on the Home page to stream lectures.';
       }
-      if (retryBtn) retryBtn.style.display = 'none';
+      if (retryBtn) {
+        retryBtn.textContent = 'Go to Login';
+        retryBtn.style.display = 'inline-flex';
+        retryBtn.onclick = () => { window.location.href = '/index.html#login'; };
+      }
       noUrlEl.classList.remove('hide');
     }
     return;
   }
 
   const launchPlayback = async () => {
+    let lastError = null;
     try {
       let data = null;
       try {
         data = await fetchFreshVdoCipherOtp(recId, { isBatch103: isBatch });
       } catch (e1) {
+        lastError = e1;
         data = await fetchFreshVdoCipherOtp(recId, { isBatch103: !isBatch });
       }
       if (data && data.otp && data.playbackInfo) {
@@ -1546,13 +1545,17 @@ async function openRecordingPlayer(recording) {
         iframe.style.cssText = 'border:none;width:100%;height:100%;border-radius:12px;';
         iframe.setAttribute('allow', 'encrypted-media *; autoplay *; fullscreen *; picture-in-picture *');
         iframe.setAttribute('allowfullscreen', 'true');
+        iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
         bodyEl.appendChild(iframe);
         return;
       }
     } catch (err) {
+      lastError = err || lastError;
       if (err && (err.status === 401 || err.status === 403) && noUrlEl) {
         loader.remove();
+        const errTitle = document.getElementById('recording-error-title');
         const errDesc = document.getElementById('recording-error-desc');
+        if (errTitle) errTitle.textContent = 'Session Login Required';
         if (errDesc) errDesc.textContent = err.message || 'Session expired — please log in again on the home page.';
         noUrlEl.classList.remove('hide');
         return;
@@ -1568,8 +1571,8 @@ async function openRecordingPlayer(recording) {
     } else if (noUrlEl) {
       const errDesc = document.getElementById('recording-error-desc');
       if (errDesc) {
-        errDesc.textContent = localStorage.getItem('nnl_access_token')
-          ? 'Could not retrieve VdoCipher stream token from NNL server. Please verify your session login.'
+        errDesc.textContent = getRealAccessToken()
+          ? (lastError?.message || 'Could not retrieve video stream from NNL server. Please try again in a moment.')
           : 'Please log in on the Live Classes home page first to stream lectures.';
       }
       noUrlEl.classList.remove('hide');
