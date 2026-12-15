@@ -1,11 +1,6 @@
 // Nightingale Study Companion Mascot: Koda (The AI Cyber Fox Study Companion)
-// Sleek, gender-neutral, modern study companion inspired by high-performance developer pets.
-// Features genuine animated facial expressions:
-// - default: Sharp, intelligent dark eyes with dual cyan/white specular highlights and confident smile ( ◕ ‿ ◕ )
-// - blink: Clean horizontal blinking eyelids ( ─ ‿ ─ )
-// - focus: Cool glowing cyan study glasses with determined focus brow!
-// - happy / cheer: Cheerful crescent eyes ( ^ ‿ ^ ) with open smile and gold star particles!
-// Zero pink blush, zero nurse caps, zero pink hearts.
+// Pure animated facial & body expressions on tap — zero text bubbles or overlays.
+import { getRealAccessToken, isGuestSession } from '../utils/authSession.js';
 
 const STORAGE_PET_KEY = 'nnl_companion_pet_id';
 const STORAGE_ENABLED_KEY = 'nnl_companion_pet_enabled';
@@ -65,37 +60,14 @@ export function getLumiSvg(expression = 'default') {
   return getKodaAvatarMarkup(expression);
 }
 
-// Empowering, high-yield NORCET / medical study quotes
-const ENCOURAGEMENTS = [
-  "Focus mode locked: AIIMS New Delhi! 🎯",
-  "High-yield concepts only! ⚡",
-  "One concept at a time, Doctor! 🩺",
-  "Master your NCLEX & NORCET prep! 🚀",
-  "Consistent daily reps build champions! ⭐",
-  "Clinical rationales decoded! 🧠",
-  "Stay sharp, future AIIMS Nursing Officer! 🏆"
-];
-
-let speechTimeout = null;
-export function showMochiSpeech(text) {
-  showKodaSpeech(text);
+export function showMochiSpeech() {
+  showKodaSpeech();
 }
 
-export function showKodaSpeech(text) {
+export function showKodaSpeech() {
   const root = document.getElementById('apk-companion-pet');
   if (!root) return;
-  let bubble = root.querySelector('.mochi-speech-bubble, .koda-speech-bubble');
-  if (!bubble) {
-    bubble = document.createElement('div');
-    bubble.className = 'koda-speech-bubble';
-    root.appendChild(bubble);
-  }
-  bubble.textContent = text || ENCOURAGEMENTS[Math.floor(Math.random() * ENCOURAGEMENTS.length)];
-  bubble.classList.add('visible');
-  clearTimeout(speechTimeout);
-  speechTimeout = setTimeout(() => {
-    bubble.classList.remove('visible');
-  }, 2400);
+  root.querySelectorAll('.mochi-speech-bubble, .koda-speech-bubble, .apk-pet-speech-bubble').forEach((b) => b.remove());
 }
 
 export function getMochiAvatarMarkup(expr = 'default') {
@@ -257,8 +229,7 @@ export function getKodaAvatarMarkup(expr = 'default') {
 
 export function isLoginScreenActive() {
   if (typeof document === 'undefined') return false;
-  const token = localStorage.getItem('token') || localStorage.getItem('nnl_access_token') || localStorage.getItem('nnl_auth_token');
-  if (token) return false;
+  if (getRealAccessToken() || isGuestSession()) return false;
   if (document.body.classList.contains('on-login-screen')) return true;
   const authScreen = document.getElementById('auth-screen');
   if (authScreen && !authScreen.classList.contains('hide')) {
@@ -272,8 +243,8 @@ export function syncPetVisibility() {
   if (!root) return;
 
   const authOverlay = document.getElementById('auth-screen');
-  const token = localStorage.getItem('token') || localStorage.getItem('nnl_access_token') || localStorage.getItem('nnl_auth_token');
-  const onLogin = !token && (document.body.classList.contains('on-login-screen') || (authOverlay && !authOverlay.classList.contains('hide')));
+  const hasSession = Boolean(getRealAccessToken() || isGuestSession());
+  const onLogin = !hasSession && (document.body.classList.contains('on-login-screen') || (authOverlay && !authOverlay.classList.contains('hide')));
 
   if (!isPetEnabled() || onLogin) {
     root.style.setProperty('display', 'none', 'important');
@@ -294,25 +265,15 @@ export function triggerPetReaction(expr = 'focus', durationMs = 2400) {
   const avatar = root.querySelector('.apk-pet-avatar');
   if (!avatar) return;
 
+  root.querySelectorAll('.mochi-speech-bubble, .koda-speech-bubble, .apk-pet-speech-bubble').forEach((b) => b.remove());
   avatar.innerHTML = getKodaAvatarMarkup(expr);
   root.classList.add('koda-pop-react');
-
-  // Spawn a floating gold star / study spark
-  spawnFloatingStar(root);
 
   clearTimeout(reactionTimer);
   reactionTimer = setTimeout(() => {
     avatar.innerHTML = getKodaAvatarMarkup('default');
     root.classList.remove('koda-pop-react');
   }, durationMs);
-}
-
-function spawnFloatingStar(parent) {
-  const star = document.createElement('div');
-  star.className = 'koda-floating-star';
-  star.innerHTML = ['⭐', '✨', '⚡', '🩺', '🎯'][Math.floor(Math.random() * 5)];
-  parent.appendChild(star);
-  setTimeout(() => star.remove(), 1200);
 }
 
 let currentCorner = 'bottom-right';
@@ -354,12 +315,18 @@ export function initCompanionPet() {
     document.body.appendChild(root);
   } else {
     const avatar = root.querySelector('.apk-pet-avatar');
-    if (avatar) {
+    if (avatar && !root.dataset.kodaWired) {
       avatar.innerHTML = getKodaAvatarMarkup('default');
     }
   }
 
   syncPetVisibility();
+
+  // Prevent duplicate listeners & reaction resets if initCompanionPet is called multiple times
+  if (root.dataset.kodaWired === '1') {
+    return;
+  }
+  root.dataset.kodaWired = '1';
   dodgePetTo('bottom-right');
 
   // Natural Blinking Cycle (Every 3.8s, natural 180ms blink)
@@ -379,32 +346,14 @@ export function initCompanionPet() {
     }
   }, 3800);
 
-  // Tap Interactions: Triggers study focus or cheering expression & sparkles
+  // Tap Interactions: Triggers pure face, eye & body expressions only (no text bubble)
   root.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
     const expressions = ['focus', 'happy', 'excited'];
     const chosen = expressions[Math.floor(Math.random() * expressions.length)];
     triggerPetReaction(chosen, 2200);
-    showKodaSpeech();
   });
-
-  // Smart Context-Aware Dodging: moves to top when user scrolls down
-  let dodgeTimeout = null;
-  window.addEventListener('scroll', () => {
-    const scrollY = window.scrollY || document.documentElement.scrollTop;
-    if (scrollY > 250) {
-      if (currentCorner !== 'top-right') {
-        clearTimeout(dodgeTimeout);
-        dodgeTimeout = setTimeout(() => dodgePetTo('top-right'), 180);
-      }
-    } else {
-      if (currentCorner !== 'bottom-right') {
-        clearTimeout(dodgeTimeout);
-        dodgeTimeout = setTimeout(() => dodgePetTo('bottom-right'), 180);
-      }
-    }
-  }, { passive: true });
 
   // When video viewer is open, dim Koda and tuck safely to bottom
   const observer = new MutationObserver(() => {

@@ -98,6 +98,102 @@
         -webkit-tap-highlight-color: transparent !important;
         outline: none !important;
       }
+      /* Critical pre-paint Home layout styles so Frame 1 never jitters before Vite CSS arrives */
+      html, body { overflow-x: clip; }
+      @media (max-width: 879px), (orientation: portrait) {
+        main#app, .main-content {
+          width: 100%;
+          max-width: 100%;
+          padding: max(16px, env(safe-area-inset-top)) 12px calc(76px + env(safe-area-inset-bottom)) 12px;
+          margin: 0;
+          box-sizing: border-box;
+        }
+        .dashboard-container {
+          width: 100%;
+          max-width: 100%;
+          padding: 0 4px;
+          margin: 0 auto;
+          box-sizing: border-box;
+        }
+      }
+      @media (min-width: 880px) and (orientation: landscape), (min-width: 1024px) {
+        main#app, .main-content {
+          margin-left: 96px;
+          width: calc(100% - 96px);
+          max-width: calc(100% - 96px);
+          padding: 24px 76px 64px 24px;
+          box-sizing: border-box;
+        }
+      }
+      .apk-home-hero {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 38px;
+        margin: 4px 0 8px 0;
+        padding: 6px 48px;
+        box-sizing: border-box;
+      }
+      .apk-home-title {
+        margin: 0;
+        font-size: 1.15rem;
+        font-weight: 800;
+        text-align: center;
+        color: #f8fafc;
+      }
+      html[data-theme="light"] .apk-home-title { color: #1e1b4b; }
+      #continue-watching-section {
+        width: 100%;
+        max-width: 560px;
+        margin: 4px auto 18px auto;
+      }
+      .minimal-resume-card {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 11px;
+        padding: 11px 14px 14px 14px;
+        border-radius: 16px;
+        background: rgba(20, 16, 40, 0.68);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        overflow: hidden;
+        box-sizing: border-box;
+      }
+      html[data-theme="light"] .minimal-resume-card {
+        background: rgba(255, 255, 255, 0.88);
+        border: 1px solid rgba(142, 116, 229, 0.26);
+      }
+      .apk-date-picker-wrap {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        margin: 4px auto 12px auto;
+      }
+      .apk-date-picker-bar {
+        width: 100%;
+        min-height: 54px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        overflow-x: auto;
+        padding: 4px 2px 8px 2px;
+        box-sizing: border-box;
+      }
+      .apk-date-pill {
+        flex: 0 0 auto;
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+      }
     </style>
     <script>
       (function(){

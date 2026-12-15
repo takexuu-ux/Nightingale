@@ -1136,30 +1136,13 @@ function normalizeHeaderAndChrome() {
           return;
         }
 
-        // 1. Move liquid indicator and active state immediately on touch/click
+        // 1. Move active highlight immediately on tap with zero sluggish reload flicker
         const navTabs = el.closest('.nav-tabs') || document.querySelector('.header-nav-tabs .nav-tabs, .app-header .nav-tabs');
         if (navTabs) {
           navTabs.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active', 'floating-active'));
           el.classList.add('active');
-          const pill = document.getElementById('apk-nav-liquid-indicator');
-          if (pill && el.offsetWidth > 0) {
-            pill.style.width = `${el.offsetWidth}px`;
-            pill.style.height = `${el.offsetHeight}px`;
-            pill.style.transform = `translate3d(${el.offsetLeft}px, ${el.offsetTop}px, 0)`;
-            pill.style.opacity = '1';
-          }
         }
-
-        // 2. Smoothly dissolve out the current page content
-        const main = document.querySelector('main, #catalog-view, #tests-catalog-view, #notes-catalog-view, .main-container');
-        if (main) {
-          main.classList.add('page-glide-out');
-        }
-
-        // 3. Fluid navigation after 75ms
-        setTimeout(() => {
-          window.location.href = url;
-        }, 75);
+        window.location.href = url;
       });
     }
   });
@@ -1493,101 +1476,23 @@ window.addEventListener('pageshow', () => {
   enforceAuthGuard();
 });
 
-// Apple-Smooth Fluid Indicator & Card Motions
+// Clean Responsive Dock Active States (No glitchy cross-page indicator jump)
 function attachNavLiquidDropAndCards() {
+  document.getElementById('apk-nav-liquid-indicator')?.remove();
+  try { sessionStorage.removeItem('nnl_prev_nav_id'); } catch {}
+
   const navTabs = document.querySelector('.header-nav-tabs .nav-tabs');
   if (!navTabs) return;
 
-  // On Tablet & Desktop (>= 768px), nav rail uses dedicated solid purple active states
-  if (window.innerWidth >= 768) {
-    const existingPill = document.getElementById('apk-nav-liquid-indicator');
-    if (existingPill) existingPill.remove();
-
-    navTabs.querySelectorAll('.nav-tab').forEach((btn) => {
-      if (btn.__tabletBound) return;
-      btn.__tabletBound = true;
-      btn.addEventListener('click', () => {
-        navTabs.querySelectorAll('.nav-tab').forEach(t => {
-          t.classList.remove('active');
-          t.classList.remove('floating-active');
-        });
-        btn.classList.add('active');
-      });
-    });
-    return;
-  }
-
-  let pill = document.getElementById('apk-nav-liquid-indicator');
-  if (!pill) {
-    pill = document.createElement('span');
-    pill.id = 'apk-nav-liquid-indicator';
-    pill.setAttribute('aria-hidden', 'true');
-    pill.style.opacity = '0';
-    navTabs.insertBefore(pill, navTabs.firstChild);
-  }
-
-  const placePillOnTab = (tabEl, immediate = false) => {
-    if (!tabEl || tabEl.offsetWidth === 0) return;
-    if (immediate) pill.style.transition = 'none';
-    pill.style.width = `${tabEl.offsetWidth}px`;
-    pill.style.height = `${tabEl.offsetHeight}px`;
-    pill.style.transform = `translate3d(${tabEl.offsetLeft}px, ${tabEl.offsetTop}px, 0)`;
-    pill.style.opacity = '1';
-    if (immediate) {
-      void pill.offsetWidth;
-      pill.style.transition = '';
-    }
-  };
-
-  const activeTab = navTabs.querySelector('.nav-tab.active');
-  const prevTabId = sessionStorage.getItem('nnl_prev_nav_id');
-  const prevTab = prevTabId ? document.getElementById(prevTabId) : null;
-  if (prevTab && activeTab && prevTab !== activeTab) {
-    placePillOnTab(prevTab, true);
-    requestAnimationFrame(() => {
-      placePillOnTab(activeTab, false);
-    });
-    sessionStorage.removeItem('nnl_prev_nav_id');
-  } else if (activeTab) {
-    placePillOnTab(activeTab, true);
-  }
-
   navTabs.querySelectorAll('.nav-tab').forEach((btn) => {
-    // Water droplet float on hover/pointer enter before click
-    btn.addEventListener('pointerenter', () => {
-      navTabs.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('floating-active'));
-      btn.classList.add('floating-active');
-      placePillOnTab(btn, false);
-    });
-    btn.addEventListener('pointerdown', () => {
-      navTabs.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('floating-active'));
-      btn.classList.add('floating-active');
-      placePillOnTab(btn, false);
-    });
+    if (btn.__tabletBound) return;
+    btn.__tabletBound = true;
     btn.addEventListener('click', () => {
-      const prev = navTabs.querySelector('.nav-tab.active');
-      if (prev && prev.id) sessionStorage.setItem('nnl_prev_nav_id', prev.id);
-      navTabs.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('floating-active'));
-      btn.classList.add('floating-active');
-      requestAnimationFrame(() => {
-        const nextActive = navTabs.querySelector('.nav-tab.active') || btn;
-        placePillOnTab(nextActive, false);
+      navTabs.querySelectorAll('.nav-tab').forEach(t => {
+        t.classList.remove('active', 'floating-active');
       });
+      btn.classList.add('active');
     });
-  });
-
-  navTabs.addEventListener('pointerleave', () => {
-    navTabs.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('floating-active'));
-    const cur = navTabs.querySelector('.nav-tab.active');
-    if (cur) {
-      cur.classList.add('floating-active');
-      placePillOnTab(cur, false);
-    }
-  });
-
-  window.addEventListener('resize', () => {
-    const cur = navTabs.querySelector('.nav-tab.active');
-    if (cur) placePillOnTab(cur, true);
   });
 }
 
