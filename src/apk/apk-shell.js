@@ -333,7 +333,7 @@ function buildSidePanel() {
       <!-- Quiet Version & Update Row -->
       <div class="apk-side-compact-section apk-ota-update-card" style="padding:10px 12px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <span id="apk-side-ver-tag" style="font-size:11.5px;font-weight:700;color:var(--text-secondary);">v1.0.57</span>
+          <span id="apk-side-ver-tag" style="font-size:11.5px;font-weight:700;color:var(--text-secondary);">v1.0.58</span>
           <button type="button" id="apk-side-check-update-btn" style="height:28px;padding:0 11px;border-radius:8px;font-size:11.5px;font-weight:700;background:var(--accent-soft);border:1px solid rgba(142,116,229,0.28);color:var(--accent);cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
             <svg id="apk-side-check-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
             <span id="apk-side-check-txt">Update</span>
@@ -711,7 +711,7 @@ function buildSidePanel() {
         } else {
           updatePendingType = null;
           if (sideVerTag) {
-            const nat = data.currentNativeVersionCode || 57;
+            const nat = data.currentNativeVersionCode || 58;
             const web = data.currentWebVersion || '';
             sideVerTag.textContent = web ? `v1.0.${nat} • w${web}` : `v1.0.${nat}`;
             sideVerTag.style.background = 'rgba(124,58,237,0.18)';

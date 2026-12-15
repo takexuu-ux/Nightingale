@@ -408,6 +408,7 @@ function clearAlert() {
 
 // Check if user is already logged in
 function checkLoginState() {
+  try { hydrateAndroidAuthSession(); } catch {}
   const params = new URLSearchParams(window.location.search);
   const wantsMobileLogin = window.location.hash === '#login' || params.get('login') === '1';
   if (wantsMobileLogin && !getRealAccessToken()) {
@@ -1416,32 +1417,74 @@ async function joinEmbeddedClassroom(classId, title, instructorName) {
       }
     }
 
-    if (!response.ok) {
+    if (!response.ok || !token) {
+      if (!response.ok) {
+        const atRes = await fetch(`${API_BASE}/cms/v2/live_classes/${classId}/access_token/`, {
+          method: 'GET',
+          headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' }
+        }).catch(() => null);
+        if (atRes && atRes.ok) response = atRes;
+      }
+    }
+
+    if (!response || !response.ok) {
       throw new Error('Could not fetch meeting credentials. Class may not have started yet.');
     }
 
     const resJson = await response.json();
-    const classDetail = resJson.data || resJson;
+    let classDetail = resJson.data || resJson;
 
-    meetingId = classDetail.zoom_meet_id || classDetail.zoomMeetId || classDetail.meeting_id || '';
-    passcode = classDetail.passcode || classDetail.password || classDetail.zoom_passcode || classDetail.pwd || '';
-    meetingToken = classDetail.token || '';
+    meetingId = String(classDetail.zoom_meet_id || classDetail.zoomMeetId || classDetail.meeting_id || classDetail.meetingNumber || '').trim();
+    passcode = String(classDetail.passcode || classDetail.password || classDetail.zoom_passcode || classDetail.pwd || '').trim();
+    meetingToken = classDetail.token || classDetail.signature || '';
+    const joinUrlRaw = classDetail.join_url || classDetail.zoom_link || '';
+
+    if ((!meetingId || !meetingToken) && !String(classId).startsWith('rs-')) {
+      try {
+        const tokRes = await fetch(`${API_BASE}/cms/v2/live_classes/${classId}/access_token/`, {
+          method: 'GET',
+          headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' }
+        });
+        if (tokRes.ok) {
+          const tokJson = await tokRes.json().catch(() => ({}));
+          const td = tokJson?.data || tokJson || {};
+          meetingId = meetingId || String(td.zoom_meet_id || td.meeting_id || td.meetingNumber || '').trim();
+          passcode = passcode || String(td.passcode || td.password || td.pwd || '').trim();
+          meetingToken = meetingToken || td.token || td.signature || '';
+        }
+      } catch {}
+    }
+
+    if (!meetingId && joinUrlRaw) {
+      const mIdMatch = String(joinUrlRaw).match(/\/j\/(\d+)/);
+      if (mIdMatch) meetingId = mIdMatch[1];
+      if (!passcode) {
+        const pwdMatch = String(joinUrlRaw).match(/[?&]pwd=([^&#]+)/);
+        if (pwdMatch) passcode = decodeURIComponent(pwdMatch[1]);
+      }
+    }
 
     if (!meetingId) {
       throw new Error('No active Zoom credentials found for this class.');
     }
 
-
+    const isAndroidApp = Boolean(
+      window.AndroidAuthBridge || window.__NNL_ANDROID_APK__ || /NightingaleAndroid/i.test(navigator.userAgent || '')
+    );
+    const cleanMeetDigits = meetingId.replace(/\s+/g, '');
+    const zoomHref = isAndroidApp
+      ? `zoomus://zoom.us/join?action=join&confno=${encodeURIComponent(cleanMeetDigits)}&pwd=${encodeURIComponent(passcode)}`
+      : (joinUrlRaw || `https://zoom.us/j/${cleanMeetDigits}?pwd=${encodeURIComponent(passcode)}`);
 
     // Populate the fallback button URL in the header immediately so it's always ready
     const zoomFallbackBtn = document.getElementById('zoom-fallback-btn');
-    if (zoomFallbackBtn && meetingId) {
-      zoomFallbackBtn.href = `https://zoom.us/j/${meetingId}?pwd=${passcode}`;
+    if (zoomFallbackBtn && cleanMeetDigits) {
+      zoomFallbackBtn.href = zoomHref;
     }
 
     const connectingBtn = document.getElementById('connecting-zoom-app-btn');
-    if (connectingBtn && meetingId) {
-      connectingBtn.href = `https://zoom.us/j/${meetingId}?pwd=${passcode}`;
+    if (connectingBtn && cleanMeetDigits) {
+      connectingBtn.href = zoomHref;
     }
     const connectingSubtitle = document.getElementById('classroom-connecting-subtitle');
     if (connectingSubtitle) {
@@ -2924,8 +2967,8 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
     clearAlert();
   }
 
-  const token = localStorage.getItem('nnl_access_token');
-  const isGuest = localStorage.getItem('nnl_guest_mode') === 'true' || token === 'GUEST_OPEN_ACCESS';
+  const token = getRealAccessToken() || localStorage.getItem('nnl_access_token');
+  const isGuest = !token || localStorage.getItem('nnl_guest_mode') === 'true' || token === 'GUEST_OPEN_ACCESS';
   if (!token) return;
 
   if (isGuest) {
@@ -3069,34 +3112,63 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
 
   const extractClassesArray = (rawData) => {
     if (!rawData) return [];
-    const topList = Array.isArray(rawData)
-      ? rawData
-      : Array.isArray(rawData.data)
-        ? rawData.data
-        : Array.isArray(rawData.data?.classes)
-          ? rawData.data.classes
-          : Array.isArray(rawData.data?.results)
-            ? rawData.data.results
-            : Array.isArray(rawData.classes)
-              ? rawData.classes
-              : Array.isArray(rawData.results)
-                ? rawData.results
-                : [];
     const flattened = [];
-    for (const item of topList) {
-      if (item && Array.isArray(item.classes)) {
-        for (const cls of item.classes) {
-          if (cls && typeof cls === 'object') {
-            flattened.push({
-              ...cls,
-              status: cls.status || item.status,
-              year: cls.year || item.year
-            });
-          }
+    const seenIds = new Set();
+
+    const pushClassItem = (cls, groupStatus, groupYear) => {
+      if (!cls || typeof cls !== 'object') return;
+      const obj = cls.liveClass && typeof cls.liveClass === 'object' ? { ...cls.liveClass, ...cls } : cls;
+      const itemStatus = obj.status || groupStatus;
+      const itemYear = obj.year || groupYear;
+      const normalizedStart = obj.start || obj.startTime || obj.start_time || obj.starts_at || obj.schedule_start_time || obj.scheduled_at || (obj.date && (obj.time || obj.start_time) ? `${obj.date}T${obj.time || obj.start_time}` : obj.date) || '';
+      const normalizedEnd = obj.end || obj.endTime || obj.end_time || obj.ends_at || obj.schedule_end_time || obj.scheduled_end || '';
+      const key = obj.id ? `id_${obj.id}` : `t_${(obj.title || obj.topic || '').trim()}_${normalizedStart}`;
+      if (seenIds.has(key)) return;
+      seenIds.add(key);
+      flattened.push({
+        ...obj,
+        ...(normalizedStart ? { start: normalizedStart } : {}),
+        ...(normalizedEnd ? { end: normalizedEnd } : {}),
+        ...(itemStatus ? { status: itemStatus } : {}),
+        ...(itemYear ? { year: itemYear } : {})
+      });
+    };
+
+    const collectList = (arr, groupStatus = '') => {
+      if (!Array.isArray(arr)) return;
+      for (const item of arr) {
+        if (!item || typeof item !== 'object') continue;
+        if (Array.isArray(item.classes)) {
+          const st = item.status || groupStatus;
+          for (const cls of item.classes) pushClassItem(cls, st, item.year);
+        } else {
+          pushClassItem(item, groupStatus);
         }
-      } else if (item && typeof item === 'object') {
-        flattened.push(item);
       }
+    };
+
+    if (Array.isArray(rawData)) {
+      collectList(rawData);
+      return flattened;
+    }
+
+    const roots = [rawData, rawData.data].filter((x) => x && typeof x === 'object');
+    for (const root of roots) {
+      if (Array.isArray(root)) {
+        collectList(root);
+        continue;
+      }
+      collectList(root.live, 'live');
+      collectList(root.live_classes, 'live');
+      collectList(root.today, 'live');
+      collectList(root.today_classes, 'live');
+      collectList(root.upcoming, 'upcoming');
+      collectList(root.upcoming_classes, 'upcoming');
+      collectList(root.past, 'past');
+      collectList(root.past_classes, 'past');
+      collectList(root.classes);
+      collectList(root.results);
+      if (Array.isArray(root.data)) collectList(root.data);
     }
     return flattened;
   };
@@ -3121,58 +3193,69 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
 
   activeDashboardFetchPromise = (async () => {
     try {
+      const currentBatchId = getApiBatchId(activeBatch);
       const candidateUrls = activeTab === 'recordings'
-        ? [`${API_BASE}/cms/v2/live_classes_recordings/`]
+        ? [
+            `${API_BASE}/cms/v2/live_classes_recordings/?batch=${currentBatchId}`,
+            `${API_BASE}/cms/v2/live_classes_recordings/`
+          ]
         : [
-            `${API_BASE}/cms/v2/live_classes/live_upcoming_past_classes/`,
-            `${API_BASE}/cms/v2/live_classes/`,
-            `${API_BASE}/cms/v2/live_classes/upcoming_classes/`
+            `${API_BASE}/cms/v2/live_classes/live_upcoming_past_classes/?batch=${currentBatchId}`,
+            `${API_BASE}/cms/v2/live_classes/upcoming_classes/?batch=${currentBatchId}`,
+            `${API_BASE}/cms/v2/live_classes/?batch=${currentBatchId}&page_size=200`,
+            `${API_BASE}/cms/v2/live_classes/?page_size=200`
           ];
 
-      let rawData = null;
       let activeToken = token;
-      let loaded = false;
+      const mergedClasses = [];
+      const mergedKeys = new Set();
+      let loadedAny = false;
 
-      for (const candidateUrl of candidateUrls) {
-        let response;
-        try {
-          response = await fetchClassesEndpoint(candidateUrl, activeToken, 15000);
-        } catch (netErr) {
-          console.warn('[Dashboard] Endpoint fetch timeout/error:', candidateUrl, netErr?.message || netErr);
-          continue;
+      const addExtracted = (arr) => {
+        for (const c of arr) {
+          const k = c.id ? `id_${c.id}` : `t_${(c.title || c.topic || '').trim()}_${c.start || ''}`;
+          if (!mergedKeys.has(k)) {
+            mergedKeys.add(k);
+            mergedClasses.push(c);
+          }
         }
+      };
 
+      let sawAuthFailure = false;
+      const tryUrl = async (url) => {
+        let response = await fetchClassesEndpoint(url, activeToken, 15000);
         if (await shouldRefreshForResponse(response)) {
           const refreshed = await refreshAccessToken();
           if (refreshed) {
             activeToken = getRealAccessToken() || localStorage.getItem('nnl_access_token') || activeToken;
-            try {
-              response = await fetchClassesEndpoint(candidateUrl, activeToken, 15000);
-            } catch (retryErr) {
-              console.warn('[Dashboard] Retry failed:', candidateUrl, retryErr?.message || retryErr);
-              continue;
-            }
+            response = await fetchClassesEndpoint(url, activeToken, 15000);
           } else {
-            clearAlert();
-            if (response.status === 401 && !isGuest && navigator.onLine !== false) {
-              handleLogout();
-            }
-            return;
+            sawAuthFailure = sawAuthFailure || response.status === 401;
+            return { aborted: false };
           }
         }
-
         if (response && response.ok) {
-          rawData = await response.json();
-          loaded = true;
-          break;
+          const json = await response.json().catch(() => null);
+          if (json) {
+            loadedAny = true;
+            addExtracted(extractClassesArray(json));
+          }
         }
+        return { aborted: false };
+      };
+
+      await Promise.allSettled(candidateUrls.map((u) => tryUrl(u)));
+      if (!loadedAny && sawAuthFailure && !isGuest && navigator.onLine !== false) {
+        clearAlert();
+        handleLogout();
+        return;
       }
 
-      if (!loaded) {
+      if (!loadedAny) {
         throw new Error('Failed to load classes from server.');
       }
 
-      const freshClasses = extractClassesArray(rawData);
+      const freshClasses = mergedClasses;
 
       const nextSig = `${activeBatch}|${activeTab}|${JSON.stringify(freshClasses)}`;
       classesData = freshClasses;
@@ -3236,19 +3319,35 @@ function doesClassMatchBatch(c, activeBatch) {
   const isBlueTarget = targetUpper.includes('BLUE');
   const isFastTarget = targetUpper.includes('FAST');
   const isEnglishTarget = targetUpper.includes('ENGLISH');
-  const rawBatchTitle = (c.batch?.title || c.liveClass?.batch?.title || '').toUpperCase();
+  const rawBatchTitle = (c.batch?.title || c.batch_title || c.liveClass?.batch?.title || '').toUpperCase();
   const classTitle = ((c.title || c.topic || '').toString()).toUpperCase();
   const subjectTitle = (c.subject?.title || c.subject_name || c.subject || '').toString().toUpperCase();
-  const batchId = c.batch?.id || c.liveClass?.batch?.id;
-  const subjectId = c.subject?.id || c.liveClass?.subject?.id;
+  const batchId = (typeof c.batch === 'number' ? c.batch : c.batch?.id) || c.batch_id || c.liveClass?.batch?.id || c.liveClass?.batch;
+  const subjectId = (typeof c.subject === 'number' ? c.subject : c.subject?.id) || c.liveClass?.subject?.id;
 
-  // STRICTLY EXCLUDE MAINS CARDS (e.g. Brahmastra for Mains, Live Class for Mains)
+  const targetBatchId = getApiBatchId(activeBatch);
+  if (batchId && Number(batchId) === targetBatchId) {
+    return true;
+  }
+
+  // Only exclude legacy static Mains records when they are not active today/live
+  const now = new Date();
+  const startDt = parseApiDate(c.start || c.startTime || '');
+  const endDt = c.end || c.endTime ? parseApiDate(c.end || c.endTime) : null;
+  const isLiveOrFuture = (!isNaN(startDt.getTime()) && startDt.toDateString() === now.toDateString()) ||
+    (!isNaN(endDt?.getTime() || NaN) && now <= endDt) ||
+    String(c.status || '').toLowerCase() === 'live' ||
+    String(c.status || '').toLowerCase() === 'upcoming';
+
   if (
-    rawBatchTitle.includes('MAINS') ||
-    classTitle.includes('MAINS') ||
-    subjectTitle.includes('MAINS') ||
-    batchId === 102 ||
-    subjectId === 729
+    !isLiveOrFuture &&
+    (
+      rawBatchTitle.includes('MAINS') ||
+      classTitle.includes('MAINS') ||
+      subjectTitle.includes('MAINS') ||
+      Number(batchId) === 102 ||
+      Number(subjectId) === 729
+    )
   ) {
     return false;
   }
@@ -3347,6 +3446,22 @@ function getPoolForLive(classes) {
   }
 
   let poolForLive = dedupedClasses.filter(c => doesClassMatchBatch(c, activeBatch));
+  const nowCheck = new Date();
+  const startOfToday = new Date(nowCheck.getFullYear(), nowCheck.getMonth(), nowCheck.getDate());
+  const poolHasActiveOrToday = poolForLive.some(c => {
+    const dt = parseApiDate(c.start || c.startTime || '');
+    return (!isNaN(dt.getTime()) && dt >= startOfToday) || String(c.status || '').toLowerCase() === 'live';
+  });
+  if (!poolHasActiveOrToday) {
+    const liveOrFutureAny = dedupedClasses.filter(c => {
+      const dt = parseApiDate(c.start || c.startTime || '');
+      const st = String(c.status || '').toLowerCase();
+      return (!isNaN(dt.getTime()) && dt >= startOfToday) || st === 'live' || st === 'upcoming';
+    });
+    if (liveOrFutureAny.length > 0) {
+      poolForLive = [...liveOrFutureAny, ...poolForLive];
+    }
+  }
   if (poolForLive.length === 0) {
     poolForLive = dedupedClasses;
   }
@@ -6471,8 +6586,10 @@ setInterval(() => {
 // Mappings of UI Batch names to backend Batch IDs (English vs Hinglish)
 function getApiBatchId(batchName) {
   const name = (batchName || activeBatch || '').toUpperCase();
-  if (name.includes('ENGLISH')) return 104; // Red Sapphire Batch (English)
-  return 103; // Red Sapphire Batch (Hinglish)
+  if (name.includes('BLUE')) return 8;
+  if (name.includes('FAST')) return 69;
+  if (name.includes('ENGLISH')) return 104;
+  return 103;
 }
 
 // Mappings of UI Batch names to backend Plan IDs (English vs Hinglish)
