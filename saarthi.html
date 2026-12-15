@@ -15,51 +15,28 @@
         } catch(e) {}
       })();
     </script>
-    <meta name="description" content="NNL Saarthi — 24/7 AI Clinical Study Tutor for NORCET and Nursing Officer Aspirants." />
-    <title>NNL Saarthi — AI Study Tutor</title>
+    <meta name="description" content="NNL Saarthi — AI Clinical Tutor &amp; Tips." />
+    <title>NNL Saarthi</title>
   </head>
   <body class="notes-theme-page saarthi-page">
-    <!-- Ambient Single Unified Background Layer -->
     <div id="apk-ambient-bg"></div>
 
     <div class="saarthi-page-container">
-      <!-- Saarthi Header Top Bar -->
+      <!-- Clean Single-Line Minimal Header (Zero Clutter) -->
       <header class="saarthi-topbar">
         <div class="saarthi-topbar-left">
-          <button type="button" id="saarthi-back-btn" class="saarthi-btn-back" aria-label="Back to Classroom">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <button type="button" id="saarthi-back-btn" class="saarthi-btn-back" aria-label="Back to Home">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
               <path d="M19 12H5M12 19l-7-7 7-7"/>
             </svg>
-            <span>Back</span>
           </button>
           <div class="saarthi-brand-meta">
-            <div class="saarthi-avatar-glow">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 2a8 8 0 0 0-8 8c0 3.37 2.1 6.25 5.08 7.37L9 22l4-2 4 2-.08-4.63A8 8 0 0 0 12 2z"/>
-                <path d="M12 6v6l4 2"/>
-              </svg>
-            </div>
-            <div>
-              <div class="saarthi-title-row">
-                <h1 class="saarthi-page-title">NNL Saarthi</h1>
-                <span class="saarthi-online-pill">
-                  <span class="saarthi-pulse-dot"></span>
-                  Online
-                </span>
-              </div>
-              <p class="saarthi-page-subtitle">24/7 AI Clinical Mentor &amp; NORCET Companion</p>
-            </div>
+            <h1 class="saarthi-page-title">NNL Saarthi</h1>
           </div>
         </div>
 
         <div class="saarthi-topbar-right">
-          <a href="https://nnlsaarthi.nnlone.com/" target="_blank" rel="noopener" class="saarthi-action-btn" style="text-decoration:none;" title="Open official NNL Saarthi Web Platform">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>
-            </svg>
-            <span>Web Platform ↗</span>
-          </a>
-          <button type="button" id="saarthi-clear-chat-btn" class="saarthi-action-btn" title="Clear Chat History">
+          <button type="button" id="saarthi-clear-chat-btn" class="saarthi-action-btn" title="Clear Chat History" aria-label="Clear Chat">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="3 6 5 6 21 6"/>
               <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
@@ -69,113 +46,52 @@
         </div>
       </header>
 
-      <!-- Main Widescreen Layout: Knowledge Sidebar + Chat Stream -->
+      <!-- Main Layout -->
       <div class="saarthi-content-wrapper">
-        <!-- Left Quick Reference & Clinical Pearls -->
-        <aside class="saarthi-knowledge-sidebar">
-          <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin-bottom: 4px;">
-            High-Yield Clinical Reference
-          </div>
-          
-          <div style="background: rgba(142, 116, 229, 0.12); border: 1px solid rgba(167, 139, 250, 0.25); border-radius: 12px; padding: 12px; font-size: 12px; color: var(--text-secondary);">
-            <div style="font-weight: 700; color: var(--text-primary); margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
-              <span>💉</span> IV Drop Rate Formula
-            </div>
-            <code style="background: rgba(0,0,0,0.25); padding: 3px 6px; border-radius: 6px; display: block; font-family: monospace; color: #a78bfa; margin-bottom: 4px;">
-              (Vol in mL × Drop Factor) / (Time in mins)
-            </code>
-            <span style="font-size: 11px; opacity: 0.8;">Standard Macrodrip: 15-20 gtt/mL • Microdrip: 60 gtt/mL</span>
-          </div>
-
-          <div style="background: rgba(142, 116, 229, 0.12); border: 1px solid rgba(167, 139, 250, 0.25); border-radius: 12px; padding: 12px; font-size: 12px; color: var(--text-secondary);">
-            <div style="font-weight: 700; color: var(--text-primary); margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
-              <span>🧠</span> GCS Score Breakdown (Max 15)
-            </div>
-            <div style="line-height: 1.5; font-size: 11.5px;">
-              • <strong>Eye (4):</strong> Spontaneous(4), Voice(3), Pain(2), None(1)<br/>
-              • <strong>Verbal (5):</strong> Oriented(5), Confused(4), Inappropriate(3), Incomprehensible(2), None(1)<br/>
-              • <strong>Motor (6):</strong> Obeys(6), Localizes(5), Withdraws(4), Flexion(3), Extension(2), None(1)
-            </div>
-          </div>
-
-          <div style="background: rgba(142, 116, 229, 0.12); border: 1px solid rgba(167, 139, 250, 0.25); border-radius: 12px; padding: 12px; font-size: 12px; color: var(--text-secondary);">
-            <div style="font-weight: 700; color: var(--text-primary); margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
-              <span>🫀</span> Arterial Blood Gas (ABG) ROME
-            </div>
-            <div style="font-size: 11.5px; line-height: 1.45;">
-              • <strong>pH:</strong> 7.35 – 7.45<br/>
-              • <strong>PaCO2:</strong> 35 – 45 mmHg (Respiratory opposite)<br/>
-              • <strong>HCO3:</strong> 22 – 26 mEq/L (Metabolic equal)
-            </div>
-          </div>
-
-          <div style="margin-top: auto; padding-top: 10px;">
-            <a href="https://nnlsaarthi.nnlone.com/" target="_blank" rel="noopener" style="display: block; text-decoration: none; background: linear-gradient(135deg, #7c3aed, #6d28d9); color: #fff; padding: 10px; border-radius: 10px; text-align: center; font-size: 12px; font-weight: 700; box-shadow: 0 4px 14px rgba(124, 58, 237, 0.4);">
-              Launch Official Saarthi Web Platform ↗
-            </a>
-          </div>
-        </aside>
-
-        <!-- Right Main Chat Column -->
         <div class="saarthi-chat-column">
-          <!-- Saarthi 1.172 Mode Bar: AI Chat | Tips & Tricks | Tutors & Ratings -->
-          <div style="display:flex;gap:6px;padding:8px 14px 4px;flex-wrap:wrap;align-items:center;">
-            <button type="button" id="saarthi-tab-chat" class="filter-chip active" style="font-size:12px;padding:5px 12px;">AI Chat</button>
-            <button type="button" id="saarthi-tab-tips" class="filter-chip" style="font-size:12px;padding:5px 12px;">Tips &amp; Tricks</button>
-            <button type="button" id="saarthi-tab-tutors" class="filter-chip" style="font-size:12px;padding:5px 12px;">AI Tutors &amp; Ratings</button>
+          <!-- Single-Row Segmented Mode Switch -->
+          <div class="saarthi-mode-bar">
+            <button type="button" id="saarthi-tab-chat" class="saarthi-mode-btn active">AI Chat</button>
+            <button type="button" id="saarthi-tab-tips" class="saarthi-mode-btn">Tips</button>
+            <button type="button" id="saarthi-tab-tutors" class="saarthi-mode-btn">Tutors</button>
           </div>
 
-          <!-- Quick Nursing Topic Chips Carousel -->
-          <div class="saarthi-chips-wrapper">
-            <div class="saarthi-chips-scroll" id="saarthi-topic-chips">
-              <button type="button" class="saarthi-chip" data-prompt="Explain Pediatric Drug Dosage Calculations and IV Drop Factor Formula with examples">
-                💊 IV Drops &amp; Dosage Formula
-              </button>
-              <button type="button" class="saarthi-chip" data-prompt="Break down Glasgow Coma Scale (GCS) scoring criteria and clinical significance">
-                🧠 Glasgow Coma Scale (GCS)
-              </button>
-              <button type="button" class="saarthi-chip" data-prompt="What are the cardinal ECG signs in Hyperkalemia and ACLS management?">
-                📈 Hyperkalemia ECG &amp; ACLS
-              </button>
-              <button type="button" class="saarthi-chip" data-prompt="Explain Stages of Labor and Bishop Score in OBG Nursing">
-                👶 Stages of Labor &amp; Bishop Score
-              </button>
-              <button type="button" class="saarthi-chip" data-prompt="Explain Metabolic Acidosis vs Respiratory Alkalosis with ABG analysis trick">
-                🧪 ABG Analysis &amp; Acid-Base
-              </button>
-              <button type="button" class="saarthi-chip" data-prompt="Give me NORCET 2026 high-yield nursing priorities and mnemonics">
-                🎯 NORCET 2026 High-Yield Pearls
-              </button>
-            </div>
-          </div>
+          <!-- Chat / Content Stream -->
+          <div class="saarthi-chat-area" id="saarthi-chat-log"></div>
 
-          <!-- Main Chat Body -->
-          <main class="saarthi-chat-area" id="saarthi-chat-log" role="log" aria-live="polite">
-            <!-- Messages rendered dynamically -->
-          </main>
-
-          <!-- Bottom Chat Input Bar -->
-          <footer class="saarthi-input-footer">
-            <form id="saarthi-chat-form" class="saarthi-input-form">
+          <!-- Input Bar -->
+          <div class="saarthi-input-footer">
+            <form class="saarthi-input-form" id="saarthi-chat-form">
               <div class="saarthi-input-wrapper">
-                <input 
-                  type="text" 
-                  id="saarthi-chat-input" 
-                  class="saarthi-input-field" 
-                  placeholder="Ask Saarthi any clinical concept, drug calculation, or nursing rationale..." 
-                  autocomplete="off" 
-                  maxlength="1000"
-                  required 
+                <input
+                  type="text"
+                  id="saarthi-chat-input"
+                  class="saarthi-input-field"
+                  placeholder="Ask any nursing question..."
+                  autocomplete="off"
+                  required
                 />
               </div>
-              <button type="submit" id="saarthi-chat-submit" class="saarthi-send-btn" aria-label="Send Message">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <button type="submit" id="saarthi-send-btn" class="saarthi-send-btn" title="Send" aria-label="Send">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                   <line x1="22" y1="2" x2="11" y2="13"/>
                   <polygon points="22 2 15 22 11 13 2 9 22 2"/>
                 </svg>
               </button>
             </form>
-          </footer>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Clean In-App Confirm Modal (Replaces native window.confirm) -->
+    <div id="saarthi-clear-modal" class="nnl-signin-overlay hide" role="dialog" aria-modal="true">
+      <div class="nnl-signin-card">
+        <h3 class="nnl-signin-title">Clear Chat History?</h3>
+        <p class="nnl-signin-desc">This will remove your current NNL Saarthi conversation.</p>
+        <div class="nnl-signin-actions">
+          <button type="button" id="saarthi-clear-cancel" class="nnl-signin-btn-cancel">Cancel</button>
+          <button type="button" id="saarthi-clear-confirm" class="nnl-signin-btn-primary">Clear</button>
         </div>
       </div>
     </div>

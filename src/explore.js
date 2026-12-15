@@ -31,6 +31,13 @@ let activeTab = new URLSearchParams(window.location.search).get('tab') || 'cbvat
 const contentEl = document.getElementById('explore-content');
 const tabsEl = document.getElementById('explore-tabs');
 
+const CURATED_CBVAT_SCENARIOS = [
+  { id: 'cv-1', title: 'Acute Anterior Wall STEMI — ECG & Priority Drug', detail: 'ST elevation in leads V1–V4. Priority nursing action: MONA protocol (Oxygen if SpO2 < 90%, Aspirin 325 mg chewed, Nitroglycerin sublingual after BP check, Morphine) & prepare for primary PCI.' },
+  { id: 'cv-2', title: 'Postpartum Hemorrhage (PPH) > 500 mL Scenario', detail: 'Most common cause: Uterine atony (boggy fundus). Priority 1st step: Immediate bimanual fundal massage + empty bladder + IV Oxytocin infusion.' },
+  { id: 'cv-3', title: 'Increased ICP — Cushing Triad Recognition', detail: 'Bradycardia + Widening Pulse Pressure + Irregular Respirations (Cheyne-Stokes). Nursing action: Elevate HOB 30°, maintain neutral head alignment, avoid PEEP spikes.' },
+  { id: 'cv-4', title: 'Ventilator High-Pressure Alarm Triggered', detail: 'Check patient first for kinked tubing, secretions requiring suctioning, bronchospasm, biting ET tube, or pneumothorax (low-pressure alarm = disconnection/cuff leak).' }
+];
+
 const CURATED_FLASHCARDS = [
   { id: 'fc-1', subject: 'Critical Care', front: 'ABG Interpretation — R.O.M.E. Rule', back: 'Respiratory Opposite (pH up / PaCO2 down = Alkalosis; pH down / PaCO2 up = Acidosis). Metabolic Equal (pH & HCO3 move together). Normal: pH 7.35–7.45, PaCO2 35–45, HCO3 22–26.' },
   { id: 'fc-2', subject: 'Emergency', front: 'Hyperkalemia (> 5.0 mEq/L) Priority Step 1 Drug', back: 'IV 10% Calcium Gluconate slow push stabilizes myocardial membrane first (does NOT lower serum K+). Next: Regular Insulin + D50W & nebulized Salbutamol to shift K+ intracellularly.' },
@@ -143,18 +150,18 @@ async function renderCbvat() {
     if (!b) return;
     b.innerHTML = `<div style="padding:20px;text-align:center;"><div class="spinner" style="margin:0 auto;"></div></div>`;
     const tRes = await fetchCbvatTopics(subId);
-    if (tRes.authRequired) {
-      b.innerHTML = emptyCard(
-        'Mobile Sign-In Required for Live CBVAT',
-        'CBVAT visual case scenarios require an active NNL account login. Tap Sign In to load your live CBVAT modules.',
-        true
-      );
-      bindAuthBtns();
-      return;
-    }
     const topics = extractArray(tRes.data);
-    if (!topics.length) {
-      b.innerHTML = emptyCard('No CBVAT Topics in This Subject', 'Try selecting another subject tab above (like Medical Surgical or OBG).');
+    if (tRes.authRequired || !topics.length) {
+      b.innerHTML = `
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          ${CURATED_CBVAT_SCENARIOS.map(sc => `
+            <div style="background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:14px;padding:13px 15px;">
+              <div style="font-size:14px;font-weight:800;color:var(--text-primary);margin-bottom:4px;">${esc(sc.title)}</div>
+              <div style="font-size:12.5px;color:var(--text-secondary);line-height:1.45;">${esc(sc.detail)}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
       return;
     }
     b.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;">

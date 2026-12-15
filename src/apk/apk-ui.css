@@ -4716,13 +4716,14 @@ html:not(.is-logged-in) body.apk-is-auth #apk-companion-pet,
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2), inset 0 1px 2px rgba(0, 0, 0, 0.25) !important;
   }
 
-  /* Single-line Slideable Tabs for Tests (Test Series, Question Bank, Red Sapphire) and Saved Content */
+  /* Scrollable single-line pill tabs for Tests & Saved (Never crushed or clipped!) */
   .section-mode-tabs {
     display: flex !important;
     flex-direction: row !important;
     align-items: center !important;
     justify-content: flex-start !important;
     overflow-x: auto !important;
+    overflow-y: hidden !important;
     scrollbar-width: none !important;
     -webkit-overflow-scrolling: touch !important;
     white-space: nowrap !important;
@@ -4730,14 +4731,13 @@ html:not(.is-logged-in) body.apk-is-auth #apk-companion-pet,
     width: 100% !important;
     max-width: 100% !important;
     gap: 6px !important;
-    padding: 4px !important;
-    background: rgba(30, 24, 52, 0.65) !important;
+    padding: 5px 6px !important;
+    background: rgba(30, 24, 52, 0.72) !important;
     backdrop-filter: blur(12px) !important;
     -webkit-backdrop-filter: blur(12px) !important;
     border: 1px solid rgba(142, 116, 229, 0.28) !important;
     border-radius: 999px !important;
     box-sizing: border-box !important;
-    overflow-x: hidden !important;
     margin: 6px 0 16px !important;
   }
 
@@ -6245,11 +6245,15 @@ body:not(.apk-is-auth) #apk-auth-botanical {
   .apk-page-topbar {
     padding: 0 !important;
     min-height: 36px !important;
-    margin-top: 14px !important;
+    margin-top: 0 !important;
     margin-bottom: 12px !important;
     display: flex !important;
     align-items: center !important;
     box-sizing: border-box !important;
+  }
+
+  .notes-page-container {
+    padding-top: max(14px, env(safe-area-inset-top, 14px)) !important;
   }
 
   .notes-hero-bar {
@@ -6296,9 +6300,13 @@ body:not(.apk-is-auth) #apk-auth-botanical {
   .apk-page-topbar {
     padding: 0 !important;
     min-height: 36px !important;
-    margin-top: 14px !important;
+    margin-top: 0 !important;
     margin-bottom: 12px !important;
     box-sizing: border-box !important;
+  }
+
+  .notes-page-container {
+    padding-top: max(14px, env(safe-area-inset-top, 14px)) !important;
   }
 
   .notes-hero-bar {
@@ -7533,9 +7541,10 @@ body.is-logged-in #apk-date-picker-wrap,
   align-items: center !important;
   justify-content: flex-start !important;
   gap: 6px !important;
-  padding: 4px !important;
+  padding: 5px 6px !important;
   border-radius: 999px !important;
   overflow-x: auto !important;
+  overflow-y: hidden !important;
   scrollbar-width: none !important;
   -webkit-overflow-scrolling: touch !important;
   white-space: nowrap !important;
@@ -7548,18 +7557,18 @@ body.is-logged-in #apk-date-picker-wrap,
 }
 
 .section-mode-tab {
-  flex: 1 1 0 !important;
-  min-width: 0 !important;
+  flex: 0 0 auto !important;
+  min-width: max-content !important;
   white-space: nowrap !important;
-  height: 33px !important;
-  padding: 0 8px !important;
-  font-size: 11.5px !important;
+  height: 34px !important;
+  padding: 0 14px !important;
+  font-size: 12px !important;
   font-weight: 700 !important;
   border-radius: 999px !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  gap: 4px !important;
+  gap: 5px !important;
 }
 
 .section-mode-tab svg {
@@ -11663,125 +11672,116 @@ body.is-logged-in #apk-date-picker-wrap,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 18px;
-  background: rgba(22, 16, 42, 0.65);
-  backdrop-filter: blur(24px) saturate(1.4);
-  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  padding: max(12px, env(safe-area-inset-top, 12px)) 14px 10px;
+  min-height: 54px;
+  background: rgba(20, 14, 40, 0.72);
+  backdrop-filter: blur(22px) saturate(1.4);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
   border-bottom: 1px solid rgba(167, 139, 250, 0.16);
   flex-shrink: 0;
+  gap: 10px;
 }
 
 [data-theme="light"] .saarthi-topbar {
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.9);
   border-bottom-color: rgba(108, 79, 214, 0.14);
 }
 
 .saarthi-topbar-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-width: 0;
 }
 
 .saarthi-btn-back {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
   border-radius: 10px;
-  background: rgba(142, 116, 229, 0.16);
-  border: 1px solid rgba(167, 139, 250, 0.28);
+  background: rgba(142, 116, 229, 0.18);
+  border: 1px solid rgba(167, 139, 250, 0.3);
   color: var(--text-primary);
-  font-size: 13px;
-  font-weight: 700;
-  height: 32px;
   cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.saarthi-btn-back:hover {
-  background: rgba(142, 116, 229, 0.28);
-  border-color: rgba(167, 139, 250, 0.5);
-  transform: translateX(-2px);
+  flex-shrink: 0;
+  transition: all 0.18s ease;
 }
 
 .saarthi-brand-meta {
   display: flex;
   align-items: center;
-  gap: 10px;
-}
-
-.saarthi-avatar-glow {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  background: linear-gradient(135deg, rgba(168, 85, 247, 0.35), rgba(126, 34, 206, 0.55));
-  border: 1px solid rgba(192, 132, 252, 0.4);
-  color: #c084fc;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 0 10px rgba(168, 85, 247, 0.3);
-}
-
-.saarthi-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  min-width: 0;
 }
 
 .saarthi-page-title {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.05rem;
   font-weight: 800;
-  color: #ffffff;
+  color: var(--text-primary);
   letter-spacing: -0.01em;
-}
-
-[data-theme="light"] .saarthi-page-title {
-  color: #0f172a;
-}
-
-.saarthi-online-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: rgba(34, 197, 94, 0.18);
-  border: 1px solid rgba(34, 197, 94, 0.35);
-  color: #4ade80;
-  font-size: 10.5px;
-  font-weight: 700;
-}
-
-.saarthi-pulse-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #22c55e;
-  box-shadow: 0 0 6px #22c55e;
-  animation: apkPulse 1.8s infinite;
-}
-
-.saarthi-page-subtitle {
-  margin: 1px 0 0;
-  font-size: 11px;
-  color: #94a3b8;
+  white-space: nowrap;
 }
 
 .saarthi-action-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 6px 11px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #94a3b8;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text-secondary);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s ease;
+  flex-shrink: 0;
+  transition: all 0.18s ease;
+}
+
+[data-theme="light"] .saarthi-action-btn {
+  background: rgba(108, 79, 214, 0.08);
+  border-color: rgba(108, 79, 214, 0.2);
+  color: #4C329A;
+}
+
+.saarthi-mode-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 10px 14px 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(30, 24, 52, 0.72);
+  border: 1px solid rgba(142, 116, 229, 0.26);
+  flex-shrink: 0;
+}
+
+[data-theme="light"] .saarthi-mode-bar {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(108, 79, 214, 0.25);
+}
+
+.saarthi-mode-btn {
+  flex: 1 1 0;
+  height: 32px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.saarthi-mode-btn.active {
+  background: linear-gradient(135deg, #8E74E5 0%, #6C4FD6 100%);
+  color: #FFFFFF;
+  box-shadow: 0 3px 10px rgba(108, 79, 214, 0.35);
 }
 
 .saarthi-action-btn:hover {
@@ -11832,27 +11832,39 @@ body.is-logged-in #apk-date-picker-wrap,
 .saarthi-chat-area {
   flex: 1 1 auto;
   overflow-y: auto;
-  padding: 14px 18px;
+  overflow-x: hidden;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   scrollbar-width: thin;
+  box-sizing: border-box;
+  width: 100%;
 }
 
 .saarthi-message-row {
   display: flex;
-  gap: 12px;
-  max-width: 88%;
+  gap: 10px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   animation: apkFadeSlide 0.25s ease both;
 }
 
 .saarthi-message-row.bot-row {
-  align-self: flex-start;
+  align-self: stretch;
+  justify-content: flex-start;
 }
 
 .saarthi-message-row.user-row {
   align-self: flex-end;
-  flex-direction: row-reverse;
+  justify-content: flex-end;
+}
+
+@media (max-width: 767px) {
+  .saarthi-msg-avatar {
+    display: none !important;
+  }
 }
 
 .saarthi-msg-avatar {
@@ -11878,29 +11890,93 @@ body.is-logged-in #apk-date-picker-wrap,
 }
 
 .saarthi-msg-bubble {
-  border-radius: 18px;
-  padding: 12px 16px;
+  border-radius: 16px;
+  padding: 12px 14px;
   font-size: 13.5px;
   line-height: 1.5;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  text-align: left;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
 }
 
 .bot-row .saarthi-msg-bubble {
-  background: rgba(30, 22, 54, 0.88);
-  border: 1px solid rgba(167, 139, 250, 0.2);
+  flex: 1 1 auto;
+  width: 100%;
+  background: rgba(30, 22, 54, 0.9);
+  border: 1px solid rgba(167, 139, 250, 0.22);
   color: #f1f5f9;
 }
 
 [data-theme="light"] .bot-row .saarthi-msg-bubble {
-  background: rgba(255, 255, 255, 0.95);
-  border-color: rgba(108, 79, 214, 0.18);
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(108, 79, 214, 0.2);
   color: #0f172a;
 }
 
 .user-row .saarthi-msg-bubble {
+  max-width: 82%;
   background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+/* Home 1-Row Quick Tools Strip */
+.apk-home-quick-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 14px 8px 0;
+  margin: 0 0 4px 0;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+}
+
+.apk-home-quick-tools::-webkit-scrollbar {
+  display: none;
+}
+
+.apk-quick-tool-pill {
+  flex: 0 0 auto;
+  text-decoration: none;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: rgba(32, 24, 60, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #F4F1FF;
+  transition: transform 0.16s ease, opacity 0.16s ease;
+}
+
+.apk-quick-tool-pill.is-accent {
+  background: linear-gradient(135deg, #7C5CE0 0%, #5B3EA8 100%);
+  border-color: rgba(255, 255, 255, 0.26);
+  color: #FFFFFF;
+}
+
+[data-theme="light"] .apk-quick-tool-pill {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(108, 79, 214, 0.22);
+  color: #2B1F54;
+  box-shadow: 0 2px 8px rgba(108, 79, 214, 0.08);
+}
+
+[data-theme="light"] .apk-quick-tool-pill.is-accent {
+  background: linear-gradient(135deg, #6C4FD6 0%, #8E74E5 100%);
+  border-color: transparent;
+  color: #FFFFFF;
 }
 
 .saarthi-msg-sender {
@@ -12882,6 +12958,8 @@ html.apk-side-open #apk-hamburger-btn,
 html.apk-side-open .apk-hamburger-btn,
 body.apk-side-open #apk-hamburger-btn,
 body.apk-side-open .apk-hamburger-btn,
+body.saarthi-page .apk-hamburger-btn,
+body.saarthi-page #apk-hamburger-btn,
 body:has(#apk-side-panel:not(.hide)) #apk-hamburger-btn,
 body:has(#apk-side-panel:not(.hide)) .apk-hamburger-btn {
   display: none !important;
@@ -13152,59 +13230,74 @@ main,
   transform: scale(0.97);
 }
 
-/* ── Redesigned Reactive Pet Kinematics ── */
+/* ── Redesigned Studio Pet Kinematics (#apk-companion-pet) ── */
 #apk-companion-pet {
   --pet-px: 0px;
   --pet-py: 0px;
   --pet-tilt: 0deg;
-  --pet-wing: 0deg;
+  width: 54px !important;
+  height: 54px !important;
+  right: 12px !important;
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
 }
-#apk-companion-pet .pet-avatar-shell {
+@media (min-width: 880px) and (orientation: landscape), (min-width: 1024px) {
+  #apk-companion-pet {
+    right: 18px !important;
+    bottom: 18px !important;
+    width: 56px !important;
+    height: 56px !important;
+  }
+}
+#apk-companion-pet .apk-pet-svg-root {
   width: 100%;
   height: 100%;
-}
-#apk-companion-pet .pet-svg {
-  width: 58px;
-  height: 58px;
   overflow: visible;
-  filter: drop-shadow(0 8px 14px rgba(17, 12, 34, 0.34));
+  filter: drop-shadow(0 8px 16px rgba(15, 10, 32, 0.36));
+}
+#apk-companion-pet .pet-body-group {
+  transform-box: fill-box;
+  transform-origin: center;
   transition: transform 0.24s cubic-bezier(0.22, 1.35, 0.36, 1);
   transform: rotate(var(--pet-tilt));
+  animation: apkPetFloat 3.4s ease-in-out infinite;
 }
-#apk-companion-pet .pet-pupils {
+#apk-companion-pet .pet-pupil-group {
   transition: transform 0.16s ease-out;
   transform: translate(var(--pet-px), var(--pet-py));
 }
-#apk-companion-pet .pet-eye-wrap {
+#apk-companion-pet .pet-eye-blink {
   transform-box: fill-box;
   transform-origin: center;
-  transition: transform 0.12s ease;
+  animation: apkPetBlink 4.6s ease-in-out infinite;
 }
-#apk-companion-pet.pet-blinking .pet-eye-wrap {
-  transform: scaleY(0.1);
+#apk-companion-pet .pet-eye-happy {
+  opacity: 0;
+  transition: opacity 0.14s ease;
 }
-#apk-companion-pet .pet-ear-left {
-  transform-box: fill-box;
-  transform-origin: right center;
-  transition: transform 0.2s cubic-bezier(0.22, 1.35, 0.36, 1);
-  transform: rotate(calc(var(--pet-wing) * -1));
+#apk-companion-pet.is-tapped .pet-eye-open {
+  opacity: 0;
 }
-#apk-companion-pet .pet-ear-right {
-  transform-box: fill-box;
-  transform-origin: left center;
-  transition: transform 0.2s cubic-bezier(0.22, 1.35, 0.36, 1);
-  transform: rotate(var(--pet-wing));
+#apk-companion-pet.is-tapped .pet-eye-happy {
+  opacity: 1;
 }
-#apk-companion-pet.pet-perk .pet-svg {
-  transform: translateY(-3px) scale(1.04) rotate(var(--pet-tilt));
-}
-#apk-companion-pet.koda-pop-react .pet-svg {
+#apk-companion-pet.is-tapped .pet-body-group {
   animation: apkPetHop 0.55s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+#apk-companion-pet.is-nav-bounce .pet-body-group {
+  transform: translateY(-4px) scale(1.05) rotate(var(--pet-tilt));
+}
+@keyframes apkPetFloat {
+  0%, 100% { transform: translateY(0) rotate(var(--pet-tilt)); }
+  50% { transform: translateY(-2.5px) rotate(var(--pet-tilt)); }
+}
+@keyframes apkPetBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.08); }
 }
 @keyframes apkPetHop {
   0% { transform: translateY(0) scale(1); }
-  38% { transform: translateY(-9px) scale(1.09) rotate(-6deg); }
-  72% { transform: translateY(1px) scale(0.97) rotate(4deg); }
+  38% { transform: translateY(-9px) scale(1.08) rotate(-5deg); }
+  72% { transform: translateY(1px) scale(0.97) rotate(3deg); }
   100% { transform: translateY(0) scale(1) rotate(0deg); }
 }
 

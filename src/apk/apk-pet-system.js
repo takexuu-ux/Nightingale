@@ -1,460 +1,284 @@
-// Nightingale Interactive Study Companion Engine
-// Pure eye-pupil, head-tilt, ear/wing & body animations reacting to scroll, clicks, and tab switches (zero text bubbles).
-import { getRealAccessToken, isGuestSession } from '../utils/authSession.js';
+// Redesigned Studio-Grade Interactive Study Companions (Nova, Mochi, Lumi)
+// Smooth 3D-shaded radial gradients + subtle gloss + eye/head/body reactions to scroll, clicks & tabs (Zero text bubbles)
 
-const STORAGE_PET_KEY = 'nnl_companion_pet_id_v2';
-const STORAGE_ENABLED_KEY = 'nnl_companion_pet_enabled';
+const PET_KEY = 'nnl_companion_pet_id';
+const PET_ENABLED_KEY = 'nnl_companion_pet_enabled';
 
-export function isPetEnabled() {
-  try {
-    return localStorage.getItem(STORAGE_ENABLED_KEY) !== 'false';
-  } catch {
-    return true;
-  }
-}
-
-export function setPetEnabled(enabled) {
-  try {
-    localStorage.setItem(STORAGE_ENABLED_KEY, enabled ? 'true' : 'false');
-  } catch {}
-  syncPetVisibility();
-}
-
-export const PET_CATALOG = [
+const PET_DEFINITIONS = [
   {
-    id: 'lumi',
-    name: 'Lumi',
-    tagline: 'Midnight Owl',
-    getSvg: (expr) => getCompanionSvgById('lumi', expr)
+    id: 'nova',
+    name: 'Nova',
+    getSvg: () => `
+      <svg viewBox="0 0 64 64" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg" class="apk-pet-svg-root">
+        <defs>
+          <radialGradient id="nvShell" cx="35%" cy="28%" r="72%">
+            <stop offset="0%" stop-color="#FFFFFF"/>
+            <stop offset="55%" stop-color="#E7E0FF"/>
+            <stop offset="100%" stop-color="#B9A6F5"/>
+          </radialGradient>
+          <linearGradient id="nvVisor" x1="14" y1="22" x2="50" y2="48" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#221942"/>
+            <stop offset="100%" stop-color="#110C24"/>
+          </linearGradient>
+          <linearGradient id="nvCap" x1="22" y1="7" x2="42" y2="17" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#A78BFA"/>
+            <stop offset="100%" stop-color="#6C4FD6"/>
+          </linearGradient>
+          <filter id="nvGlow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="1.4" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <ellipse cx="32" cy="59" rx="14" ry="2.8" fill="rgba(16,10,36,0.34)" class="pet-shadow"/>
+        <g class="pet-body-group">
+          <!-- Side Ear Pods -->
+          <rect x="6.5" y="29" width="6" height="13" rx="3" fill="url(#nvCap)"/>
+          <rect x="51.5" y="29" width="6" height="13" rx="3" fill="url(#nvCap)"/>
+          <!-- Smooth Rounded Pod Body -->
+          <rect x="10.5" y="15" width="43" height="39" rx="19.5" fill="url(#nvShell)" stroke="rgba(255,255,255,0.65)" stroke-width="1"/>
+          <!-- Nurse Crest -->
+          <path d="M23.5 15.5 C25 10.5 28 9.2 32 9.2 C36 9.2 39 10.5 40.5 15.5 Z" fill="url(#nvCap)"/>
+          <path d="M32 10.8 V14 M30.4 12.4 H33.6" stroke="#FFFFFF" stroke-width="1.35" stroke-linecap="round"/>
+          <!-- Glossy Visor Glass -->
+          <rect x="15.5" y="23" width="33" height="23" rx="11.5" fill="url(#nvVisor)" stroke="rgba(167,139,250,0.45)" stroke-width="1"/>
+          <path d="M21 25.5 C26 24.3 38 24.3 43 25.5" stroke="rgba(255,255,255,0.22)" stroke-width="1.4" stroke-linecap="round"/>
+          <!-- Expressive Glowing Eyes -->
+          <g class="pet-face-rig" filter="url(#nvGlow)">
+            <g class="pet-pupil-group">
+              <g class="pet-eye-blink">
+                <ellipse class="pet-eye-open" cx="25.5" cy="34.5" rx="3.1" ry="4.1" fill="#C4B5FD"/>
+                <ellipse class="pet-eye-open" cx="38.5" cy="34.5" rx="3.1" ry="4.1" fill="#C4B5FD"/>
+                <circle class="pet-eye-open" cx="24.6" cy="32.9" r="1.15" fill="#FFFFFF"/>
+                <circle class="pet-eye-open" cx="37.6" cy="32.9" r="1.15" fill="#FFFFFF"/>
+              </g>
+              <path class="pet-eye-happy" d="M22.2 35 Q25.5 31 28.8 35" stroke="#D8CCFF" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+              <path class="pet-eye-happy" d="M35.2 35 Q38.5 31 41.8 35" stroke="#D8CCFF" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+            </g>
+            <!-- Soft Cheek Glow -->
+            <ellipse cx="21" cy="39.5" rx="2.3" ry="1.2" fill="rgba(244,114,182,0.45)"/>
+            <ellipse cx="43" cy="39.5" rx="2.3" ry="1.2" fill="rgba(244,114,182,0.45)"/>
+            <path class="pet-smile" d="M29.6 39.2 Q32 41.4 34.4 39.2" stroke="#A78BFA" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+          </g>
+        </g>
+      </svg>
+    `
   },
   {
     id: 'mochi',
     name: 'Mochi',
-    tagline: 'Study Kitty',
-    getSvg: (expr) => getCompanionSvgById('mochi', expr)
+    getSvg: () => `
+      <svg viewBox="0 0 64 64" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg" class="apk-pet-svg-root">
+        <defs>
+          <radialGradient id="mcCoat" cx="38%" cy="28%" r="72%">
+            <stop offset="0%" stop-color="#FFFFFF"/>
+            <stop offset="68%" stop-color="#F2ECFF"/>
+            <stop offset="100%" stop-color="#D4C5FA"/>
+          </radialGradient>
+          <linearGradient id="mcEar" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#F9A8D4"/>
+            <stop offset="100%" stop-color="#C084FC"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="32" cy="59" rx="14" ry="2.8" fill="rgba(16,10,36,0.28)" class="pet-shadow"/>
+        <g class="pet-body-group">
+          <path d="M16 25 C14 14 19 10 26.5 18 Z" fill="url(#mcCoat)"/>
+          <path d="M48 25 C50 14 45 10 37.5 18 Z" fill="url(#mcCoat)"/>
+          <path d="M18 23.5 C17 16.5 20.2 14.5 24.5 19 Z" fill="url(#mcEar)" opacity="0.85"/>
+          <path d="M46 23.5 C47 16.5 43.8 14.5 39.5 19 Z" fill="url(#mcEar)" opacity="0.85"/>
+          <rect x="11" y="16.5" width="42" height="37" rx="18.5" fill="url(#mcCoat)" stroke="rgba(167,139,250,0.45)" stroke-width="1"/>
+          <path d="M21 20 C27 17.8 37 17.8 43 20" stroke="rgba(255,255,255,0.8)" stroke-width="1.6" stroke-linecap="round"/>
+          <g class="pet-face-rig">
+            <g class="pet-pupil-group">
+              <g class="pet-eye-blink">
+                <circle class="pet-eye-open" cx="24.5" cy="34" r="3.6" fill="#231942"/>
+                <circle class="pet-eye-open" cx="39.5" cy="34" r="3.6" fill="#231942"/>
+                <circle class="pet-eye-open" cx="23.4" cy="32.5" r="1.35" fill="#FFFFFF"/>
+                <circle class="pet-eye-open" cx="38.4" cy="32.5" r="1.35" fill="#FFFFFF"/>
+              </g>
+              <path class="pet-eye-happy" d="M21 34.5 Q24.5 30.8 28 34.5" stroke="#231942" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+              <path class="pet-eye-happy" d="M36 34.5 Q39.5 30.8 43 34.5" stroke="#231942" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+            </g>
+            <ellipse cx="19.2" cy="38.2" rx="3" ry="1.6" fill="rgba(244,114,182,0.5)"/>
+            <ellipse cx="44.8" cy="38.2" rx="3" ry="1.6" fill="rgba(244,114,182,0.5)"/>
+            <path d="M29.4 38.6 Q32 41 32 38.6 Q32 41 34.6 38.6" stroke="#3B2B6E" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          </g>
+          <!-- Soft Scarf -->
+          <path d="M20 48.5 Q32 52 44 48.5" stroke="#8E74E5" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="32" cy="50.5" r="2.6" fill="#FDE047"/>
+        </g>
+      </svg>
+    `
   },
   {
-    id: 'koda',
-    name: 'Koda',
-    tagline: 'Cobalt Fox',
-    getSvg: (expr) => getCompanionSvgById('koda', expr)
+    id: 'lumi',
+    name: 'Lumi',
+    getSvg: () => `
+      <svg viewBox="0 0 64 64" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg" class="apk-pet-svg-root">
+        <defs>
+          <radialGradient id="lmPlum" cx="38%" cy="25%" r="74%">
+            <stop offset="0%" stop-color="#8B6EE8"/>
+            <stop offset="65%" stop-color="#5B3EA8"/>
+            <stop offset="100%" stop-color="#35206E"/>
+          </radialGradient>
+          <radialGradient id="lmBelly" cx="50%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#FFFFFF"/>
+            <stop offset="100%" stop-color="#E4D9FF"/>
+          </radialGradient>
+        </defs>
+        <ellipse cx="32" cy="59" rx="13" ry="2.6" fill="rgba(16,10,36,0.3)" class="pet-shadow"/>
+        <g class="pet-body-group">
+          <path d="M18 20 C16 14 21 13 25 18 Z" fill="#6C4FD6"/>
+          <path d="M46 20 C48 14 43 13 39 18 Z" fill="#6C4FD6"/>
+          <rect x="13" y="15" width="38" height="39" rx="18" fill="url(#lmPlum)" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+          <ellipse cx="32" cy="42.5" rx="12" ry="9" fill="url(#lmBelly)"/>
+          <g class="pet-face-rig">
+            <circle cx="24.5" cy="29.5" r="7.2" fill="#FFFFFF"/>
+            <circle cx="39.5" cy="29.5" r="7.2" fill="#FFFFFF"/>
+            <g class="pet-pupil-group">
+              <g class="pet-eye-blink">
+                <circle class="pet-eye-open" cx="25" cy="29.8" r="3.8" fill="#1A1233"/>
+                <circle class="pet-eye-open" cx="39" cy="29.8" r="3.8" fill="#1A1233"/>
+                <circle class="pet-eye-open" cx="23.8" cy="28.3" r="1.4" fill="#FFFFFF"/>
+                <circle class="pet-eye-open" cx="37.8" cy="28.3" r="1.4" fill="#FFFFFF"/>
+              </g>
+              <path class="pet-eye-happy" d="M21.8 30 Q25 26.8 28.2 30" stroke="#1A1233" stroke-width="2.1" stroke-linecap="round" fill="none"/>
+              <path class="pet-eye-happy" d="M35.8 30 Q39 26.8 42.2 30" stroke="#1A1233" stroke-width="2.1" stroke-linecap="round" fill="none"/>
+            </g>
+            <path d="M30 33.5 L34 33.5 L32 37 Z" fill="#FBBF24"/>
+          </g>
+        </g>
+      </svg>
+    `
   }
 ];
 
-export function getAvailablePets() {
-  return PET_CATALOG;
+export function isPetEnabled() {
+  try { return localStorage.getItem(PET_ENABLED_KEY) !== 'false'; } catch { return true; }
+}
+
+export function setPetEnabled(val) {
+  try { localStorage.setItem(PET_ENABLED_KEY, val ? 'true' : 'false'); } catch {}
+  syncPetDom();
 }
 
 export function getActivePetId() {
   try {
-    const id = localStorage.getItem(STORAGE_PET_KEY);
-    if (PET_CATALOG.some((p) => p.id === id)) return id;
-  } catch {}
-  return 'lumi';
+    const id = localStorage.getItem(PET_KEY);
+    return PET_DEFINITIONS.some((p) => p.id === id) ? id : 'nova';
+  } catch { return 'nova'; }
 }
 
-export function setActivePetId(petId = 'lumi') {
-  const valid = PET_CATALOG.some((p) => p.id === petId) ? petId : 'lumi';
-  try {
-    localStorage.setItem(STORAGE_PET_KEY, valid);
-  } catch {}
-  const root = document.getElementById('apk-companion-pet');
-  const avatar = root?.querySelector('.apk-pet-avatar');
-  if (avatar) {
-    avatar.innerHTML = getCompanionSvgById(valid, 'happy');
-    setTimeout(() => {
-      if (avatar) avatar.innerHTML = getCompanionSvgById(valid, 'default');
-    }, 900);
-  }
+export function setActivePetId(id) {
+  if (!PET_DEFINITIONS.some((p) => p.id === id)) return;
+  try { localStorage.setItem(PET_KEY, id); } catch {}
+  syncPetDom();
+  triggerPetReaction('tap', 900);
 }
 
-export function getPetName(petId = getActivePetId()) {
-  return PET_CATALOG.find((p) => p.id === petId)?.name || 'Lumi';
+export function getAvailablePets() { return PET_DEFINITIONS; }
+export function getPetName(id) { return PET_DEFINITIONS.find((p) => p.id === id)?.name || 'Nova'; }
+export function getCompanionSvg(id) { return (PET_DEFINITIONS.find((p) => p.id === id) || PET_DEFINITIONS[0]).getSvg(); }
+
+let petEl = null;
+let petStateTimer = null;
+let lastScrollY = typeof window !== 'undefined' ? window.scrollY : 0;
+
+function clearPetStates() {
+  if (!petEl) return;
+  petEl.classList.remove('is-tapped', 'is-looking-down', 'is-looking-up', 'is-nav-bounce');
 }
 
-export function getCompanionSvg(expression = 'default', petId = getActivePetId()) {
-  return getCompanionSvgById(petId, expression);
+function setPetLook(px, py, tiltDeg = 0) {
+  if (!petEl) return;
+  petEl.style.setProperty('--pet-px', `${px}px`);
+  petEl.style.setProperty('--pet-py', `${py}px`);
+  petEl.style.setProperty('--pet-tilt', `${tiltDeg}deg`);
 }
 
-export function getLumiSvg(expression = 'default') {
-  return getCompanionSvgById('lumi', expression);
-}
-
-export function getMochiAvatarMarkup(expr = 'default') {
-  return getCompanionSvgById('mochi', expr);
-}
-
-export function getKodaAvatarMarkup(expr = 'default') {
-  return getCompanionSvgById(getActivePetId(), expr);
-}
-
-export function showMochiSpeech() { showKodaSpeech(); }
-export function showKodaSpeech() {
-  const root = document.getElementById('apk-companion-pet');
-  if (!root) return;
-  root.querySelectorAll('.mochi-speech-bubble, .koda-speech-bubble, .apk-pet-speech-bubble').forEach((b) => b.remove());
-}
-
-function renderEyesAndMouth(expr, eyeY = 34, leftX = 27, rightX = 45, mouthY = 44) {
-  if (expr === 'happy' || expr === 'excited' || expr === 'cheer') {
-    return `
-      <g class="pet-eye-wrap">
-        <path d="M ${leftX - 5} ${eyeY + 1} Q ${leftX} ${eyeY - 6} ${leftX + 5} ${eyeY + 1}" stroke="#1E1B4B" stroke-width="2.8" stroke-linecap="round" fill="none"/>
-        <path d="M ${rightX - 5} ${eyeY + 1} Q ${rightX} ${eyeY - 6} ${rightX + 5} ${eyeY + 1}" stroke="#1E1B4B" stroke-width="2.8" stroke-linecap="round" fill="none"/>
-      </g>
-      <path d="M ${(leftX + rightX) / 2 - 4} ${mouthY} Q ${(leftX + rightX) / 2} ${mouthY + 4} ${(leftX + rightX) / 2 + 4} ${mouthY}" stroke="#1E1B4B" stroke-width="2.1" stroke-linecap="round" fill="none"/>
-    `;
-  }
-  return `
-    <g class="pet-eye-wrap">
-      <circle cx="${leftX}" cy="${eyeY}" r="5.4" fill="#FFFFFF" stroke="#1E1B4B" stroke-width="1.3"/>
-      <circle cx="${rightX}" cy="${eyeY}" r="5.4" fill="#FFFFFF" stroke="#1E1B4B" stroke-width="1.3"/>
-      <g class="pet-pupils">
-        <circle cx="${leftX}" cy="${eyeY}" r="3.1" fill="#1E1B4B"/>
-        <circle cx="${leftX + 1.2}" cy="${eyeY - 1.2}" r="1.15" fill="#FFFFFF"/>
-        <circle cx="${rightX}" cy="${eyeY}" r="3.1" fill="#1E1B4B"/>
-        <circle cx="${rightX + 1.2}" cy="${eyeY - 1.2}" r="1.15" fill="#FFFFFF"/>
-      </g>
-    </g>
-    <path d="M ${(leftX + rightX) / 2 - 3.2} ${mouthY} Q ${(leftX + rightX) / 2} ${mouthY + 2.8} ${(leftX + rightX) / 2 + 3.2} ${mouthY}" stroke="#1E1B4B" stroke-width="2" stroke-linecap="round" fill="none"/>
-  `;
-}
-
-export function getCompanionSvgById(petId = 'lumi', expr = 'default') {
-  if (petId === 'mochi') {
-    return `
-      <div class="pet-avatar-shell" data-pet="mochi" data-expr="${expr}">
-        <svg class="pet-svg" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="mochiCoat" x1="16" y1="14" x2="56" y2="62" gradientUnits="userSpaceOnUse">
-              <stop stop-color="#FFFFFF"/>
-              <stop offset="1" stop-color="#E9E2FC"/>
-            </linearGradient>
-            <linearGradient id="mochiEar" x1="18" y1="10" x2="54" y2="26" gradientUnits="userSpaceOnUse">
-              <stop stop-color="#A78BFA"/>
-              <stop offset="1" stop-color="#6C4FD6"/>
-            </linearGradient>
-          </defs>
-          <ellipse cx="36" cy="65" rx="18" ry="3.5" fill="rgba(17,12,34,0.22)"/>
-          <g class="pet-body-motion">
-            <g class="pet-ear-left">
-              <path d="M18 28 L15 11 L30 19 Z" fill="url(#mochiEar)" stroke="#1E1B4B" stroke-width="1.8" stroke-linejoin="round"/>
-              <path d="M19 24 L18 15 L26 20 Z" fill="#FBCFE8"/>
-            </g>
-            <g class="pet-ear-right">
-              <path d="M54 28 L57 11 L42 19 Z" fill="url(#mochiEar)" stroke="#1E1B4B" stroke-width="1.8" stroke-linejoin="round"/>
-              <path d="M53 24 L54 15 L46 20 Z" fill="#FBCFE8"/>
-            </g>
-            <rect x="16" y="20" width="40" height="38" rx="19" fill="url(#mochiCoat)" stroke="#1E1B4B" stroke-width="2"/>
-            <!-- Soft lavender blush -->
-            <ellipse cx="22" cy="40" rx="3.4" ry="2" fill="#F472B6" opacity="0.45"/>
-            <ellipse cx="50" cy="40" rx="3.4" ry="2" fill="#F472B6" opacity="0.45"/>
-            <!-- Cute pink nose -->
-            <polygon points="34,37 38,37 36,39.5" fill="#EC4899"/>
-            ${renderEyesAndMouth(expr, 33, 27, 45, 42)}
-            <!-- Paws -->
-            <ellipse cx="26" cy="58" rx="4.5" ry="3" fill="#FFFFFF" stroke="#1E1B4B" stroke-width="1.6"/>
-            <ellipse cx="46" cy="58" rx="4.5" ry="3" fill="#FFFFFF" stroke="#1E1B4B" stroke-width="1.6"/>
-          </g>
-        </svg>
-      </div>
-    `;
-  }
-
-  if (petId === 'koda') {
-    return `
-      <div class="pet-avatar-shell" data-pet="koda" data-expr="${expr}">
-        <svg class="pet-svg" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="kodaBodyGrad" x1="16" y1="14" x2="56" y2="60" gradientUnits="userSpaceOnUse">
-              <stop stop-color="#FB923C"/>
-              <stop offset="1" stop-color="#EA580C"/>
-            </linearGradient>
-          </defs>
-          <ellipse cx="36" cy="65" rx="18" ry="3.5" fill="rgba(17,12,34,0.22)"/>
-          <g class="pet-body-motion">
-            <g class="pet-ear-left">
-              <path d="M18 30 C12 16 17 9 28 16 Z" fill="url(#kodaBodyGrad)" stroke="#1E1B4B" stroke-width="1.8" stroke-linejoin="round"/>
-              <path d="M19 25 L18 16 L24 19 Z" fill="#FEF3C7"/>
-            </g>
-            <g class="pet-ear-right">
-              <path d="M54 30 C60 16 55 9 44 16 Z" fill="url(#kodaBodyGrad)" stroke="#1E1B4B" stroke-width="1.8" stroke-linejoin="round"/>
-              <path d="M53 25 L54 16 L48 19 Z" fill="#FEF3C7"/>
-            </g>
-            <path d="M15 39 C15 24 24 17 36 17 C48 17 57 24 57 39 C57 52 48 58 36 58 C24 58 15 52 15 39 Z" fill="url(#kodaBodyGrad)" stroke="#1E1B4B" stroke-width="2"/>
-            <path d="M22 44 C22 52 29 56 36 56 C43 56 50 52 50 44 C46 37 42 35 36 35 C30 35 26 37 22 44 Z" fill="#FFFBEB"/>
-            <polygon points="34,37 38,37 36,39.5" fill="#1E1B4B"/>
-            ${renderEyesAndMouth(expr, 32, 27, 45, 42)}
-            <ellipse cx="26" cy="58" rx="4.2" ry="2.8" fill="#FEF3C7" stroke="#1E1B4B" stroke-width="1.6"/>
-            <ellipse cx="46" cy="58" rx="4.2" ry="2.8" fill="#FEF3C7" stroke="#1E1B4B" stroke-width="1.6"/>
-          </g>
-        </svg>
-      </div>
-    `;
-  }
-
-  // Default: Lumi (Midnight Nightingale Owl with mini nurse badge & flapping wings)
-  return `
-    <div class="pet-avatar-shell" data-pet="lumi" data-expr="${expr}">
-      <svg class="pet-svg" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="lumiPlume" x1="16" y1="12" x2="56" y2="60" gradientUnits="userSpaceOnUse">
-            <stop stop-color="#8B6FF0"/>
-            <stop offset="0.55" stop-color="#6C4FD6"/>
-            <stop offset="1" stop-color="#4B32A8"/>
-          </linearGradient>
-          <linearGradient id="lumiBelly" x1="24" y1="36" x2="48" y2="58" gradientUnits="userSpaceOnUse">
-            <stop stop-color="#FFFFFF"/>
-            <stop offset="1" stop-color="#E9DFFE"/>
-          </linearGradient>
-        </defs>
-        <ellipse cx="36" cy="65" rx="18" ry="3.5" fill="rgba(17,12,34,0.24)"/>
-        <g class="pet-body-motion">
-          <!-- Side wings (rotate cleanly on reaction/scroll) -->
-          <path class="pet-ear-left" d="M16 38 C9 42 10 53 19 54 Z" fill="#5A3EC2" stroke="#1E1B4B" stroke-width="1.8" stroke-linejoin="round"/>
-          <path class="pet-ear-right" d="M56 38 C63 42 62 53 53 54 Z" fill="#5A3EC2" stroke="#1E1B4B" stroke-width="1.8" stroke-linejoin="round"/>
-          <!-- Rounded body silhouette -->
-          <rect x="16" y="16" width="40" height="44" rx="20" fill="url(#lumiPlume)" stroke="#1E1B4B" stroke-width="2"/>
-          <!-- Ear tufts -->
-          <path d="M19 20 L16 12 L26 16 Z" fill="#6C4FD6" stroke="#1E1B4B" stroke-width="1.7" stroke-linejoin="round"/>
-          <path d="M53 20 L56 12 L46 16 Z" fill="#6C4FD6" stroke="#1E1B4B" stroke-width="1.7" stroke-linejoin="round"/>
-          <!-- Cream facial disc & belly -->
-          <path d="M20 35 C20 26 31 24 36 30 C41 24 52 26 52 35 C52 46 47 57 36 57 C25 57 20 46 20 35 Z" fill="url(#lumiBelly)"/>
-          <!-- Tiny lavender crest badge -->
-          <circle cx="36" cy="21.5" r="3" fill="#DDD6FE" stroke="#1E1B4B" stroke-width="1.2"/>
-          <!-- Golden beak -->
-          <polygon points="33.5,37 38.5,37 36,41" fill="#FBBF24" stroke="#1E1B4B" stroke-width="1.3" stroke-linejoin="round"/>
-          ${renderEyesAndMouth(expr, 33, 27, 45, 43)}
-          <!-- Tiny feet -->
-          <ellipse cx="29" cy="60.5" rx="4" ry="2.2" fill="#FBBF24" stroke="#1E1B4B" stroke-width="1.4"/>
-          <ellipse cx="43" cy="60.5" rx="4" ry="2.2" fill="#FBBF24" stroke="#1E1B4B" stroke-width="1.4"/>
-        </g>
-      </svg>
-    </div>
-  `;
-}
-
-export function isLoginScreenActive() {
-  if (typeof document === 'undefined') return false;
-  if (getRealAccessToken() || isGuestSession()) return false;
-  if (document.body.classList.contains('on-login-screen')) return true;
-  const authScreen = document.getElementById('auth-screen');
-  return Boolean(authScreen && !authScreen.classList.contains('hide'));
-}
-
-export function syncPetVisibility() {
-  const root = document.getElementById('apk-companion-pet');
-  if (!root) return;
-  const authOverlay = document.getElementById('auth-screen');
-  const hasSession = Boolean(getRealAccessToken() || isGuestSession());
-  const onLogin = !hasSession && (document.body.classList.contains('on-login-screen') || (authOverlay && !authOverlay.classList.contains('hide')));
-
-  if (!isPetEnabled() || onLogin) {
-    root.style.setProperty('display', 'none', 'important');
-    root.classList.add('hide');
-  } else {
-    root.classList.remove('hide', 'hide-on-auth');
-    root.style.removeProperty('display');
-    root.style.setProperty('display', 'inline-flex', 'important');
-    root.style.setProperty('visibility', 'visible', 'important');
-    root.style.setProperty('opacity', '1', 'important');
-  }
-}
-
-let reactionTimer = null;
-export function triggerPetReaction(expr = 'happy', durationMs = 1100) {
-  const root = document.getElementById('apk-companion-pet');
-  if (!root || !isPetEnabled()) return;
-  const avatar = root.querySelector('.apk-pet-avatar');
-  if (!avatar) return;
-
-  root.querySelectorAll('.mochi-speech-bubble, .koda-speech-bubble, .apk-pet-speech-bubble').forEach((b) => b.remove());
-  const petId = getActivePetId();
-  avatar.innerHTML = getCompanionSvgById(petId, expr);
-  root.classList.remove('koda-pop-react');
-  void root.offsetWidth;
-  root.classList.add('koda-pop-react');
-
-  clearTimeout(reactionTimer);
-  reactionTimer = setTimeout(() => {
-    avatar.innerHTML = getCompanionSvgById(getActivePetId(), 'default');
-    root.classList.remove('koda-pop-react');
+function triggerPetReaction(kind, durationMs = 700) {
+  if (!petEl) return;
+  clearPetStates();
+  clearTimeout(petStateTimer);
+  if (kind === 'tap') petEl.classList.add('is-tapped');
+  else if (kind === 'down') petEl.classList.add('is-looking-down');
+  else if (kind === 'up') petEl.classList.add('is-looking-up');
+  else if (kind === 'nav') petEl.classList.add('is-nav-bounce');
+  petStateTimer = setTimeout(() => {
+    clearPetStates();
+    setPetLook(0, 0, 0);
   }, durationMs);
 }
 
-export function dodgePetTo(corner = 'bottom-right') {
-  const root = document.getElementById('apk-companion-pet');
-  if (!root) return;
-  if (corner === 'top-right') {
-    root.style.top = 'max(14px, env(safe-area-inset-top, 14px))';
-    root.style.bottom = 'auto';
-    root.style.right = '16px';
-    root.style.left = 'auto';
-  } else {
-    root.style.top = 'auto';
-    root.style.bottom = '88px';
-    root.style.right = '16px';
-    root.style.left = 'auto';
+function syncPetDom() {
+  const on = isPetEnabled();
+  if (!on) {
+    if (petEl) petEl.style.display = 'none';
+    return;
   }
+  if (!petEl) return;
+  petEl.style.display = 'flex';
+  const def = PET_DEFINITIONS.find((p) => p.id === getActivePetId()) || PET_DEFINITIONS[0];
+  petEl.innerHTML = def.getSvg();
+  petEl.setAttribute('aria-label', `${def.name} study companion`);
 }
 
 export function initPetSystem() {
-  initCompanionPet();
-}
-
-export function initCompanionPet() {
   if (typeof document === 'undefined') return;
+  const authEl = document.getElementById('auth-screen');
+  const isAuthPage = Boolean(authEl && !authEl.classList.contains('hide') && !localStorage.getItem('nnl_access_token') && localStorage.getItem('nnl_guest_mode') !== 'true');
+  if (isAuthPage || document.body.classList.contains('apk-is-auth')) return;
 
-  let root = document.getElementById('apk-companion-pet');
-  if (!root) {
-    root = document.createElement('div');
-    root.id = 'apk-companion-pet';
-    root.className = 'apk-companion-pet';
-    root.setAttribute('role', 'button');
-    root.setAttribute('aria-label', 'Nightingale Study Companion');
-    root.innerHTML = `<div class="apk-pet-avatar">${getCompanionSvgById(getActivePetId(), 'default')}</div>`;
-    document.body.appendChild(root);
-  } else if (!root.dataset.kodaWired) {
-    const avatar = root.querySelector('.apk-pet-avatar');
-    if (avatar) avatar.innerHTML = getCompanionSvgById(getActivePetId(), 'default');
+  if (!document.getElementById('apk-companion-pet')) {
+    petEl = document.createElement('button');
+    petEl.type = 'button';
+    petEl.id = 'apk-companion-pet';
+    petEl.className = 'apk-floating-pet';
+    petEl.style.background = 'transparent';
+    petEl.style.border = 'none';
+    petEl.style.padding = '0';
+    document.body.appendChild(petEl);
+  } else {
+    petEl = document.getElementById('apk-companion-pet');
   }
 
-  syncPetVisibility();
-  if (root.dataset.kodaWired === '1') return;
-  root.dataset.kodaWired = '1';
-  dodgePetTo('bottom-right');
+  syncPetDom();
 
-  let gazeResetTimer = null;
-  let lastScrollY = window.scrollY || 0;
-  let scrollRaf = false;
+  if (!petEl.__petBound) {
+    petEl.__petBound = true;
+    petEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      triggerPetReaction('tap', 950);
+    });
 
-  const setGazeAndTilt = (px, py, tiltDeg = 0, wingDeg = 0) => {
-    root.style.setProperty('--pet-px', `${px.toFixed(2)}px`);
-    root.style.setProperty('--pet-py', `${py.toFixed(2)}px`);
-    root.style.setProperty('--pet-tilt', `${tiltDeg.toFixed(2)}deg`);
-    root.style.setProperty('--pet-wing', `${wingDeg.toFixed(2)}deg`);
-    clearTimeout(gazeResetTimer);
-    gazeResetTimer = setTimeout(() => {
-      root.style.setProperty('--pet-px', '0px');
-      root.style.setProperty('--pet-py', '0px');
-      root.style.setProperty('--pet-tilt', '0deg');
-      root.style.setProperty('--pet-wing', '0deg');
-      root.classList.remove('pet-scrolling', 'pet-perk');
-    }, 260);
-  };
-
-  // 1. Live Scroll Reaction: pupils track scroll direction + slight body lean & wing/ear flutter
-  window.addEventListener('scroll', () => {
-    if (scrollRaf || !isPetEnabled()) return;
-    scrollRaf = true;
-    requestAnimationFrame(() => {
-      scrollRaf = false;
-      const curY = window.scrollY || document.documentElement.scrollTop || 0;
+    window.addEventListener('scroll', () => {
+      if (!petEl || !isPetEnabled()) return;
+      const curY = window.scrollY;
       const dy = curY - lastScrollY;
       lastScrollY = curY;
-      if (Math.abs(dy) < 2) return;
-      const down = dy > 0;
-      root.classList.add('pet-scrolling');
-      setGazeAndTilt(down ? -0.6 : 0.6, down ? 2.1 : -2.1, down ? -4.5 : 4.5, down ? 8 : -8);
-    });
-  }, { passive: true });
-
-  // 2. Live Tap / Click Reaction: glances toward tap coordinates & perks up subtly
-  document.addEventListener('pointerdown', (e) => {
-    if (!isPetEnabled() || root.contains(e.target)) return;
-    const rect = root.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const dx = Math.max(-1, Math.min(1, ((e.clientX || cx) - cx) / 180));
-    const dy = Math.max(-1, Math.min(1, ((e.clientY || cy) - cy) / 220));
-    root.classList.add('pet-perk');
-    setGazeAndTilt(dx * 2.1, dy * 2.1, dx * 5, Math.abs(dx) * 9);
-
-    // 3. Tab Switch / Pill Switch Reaction: happy bounce + cheerful eyes!
-    if (e.target?.closest?.('.nav-tab, .section-mode-tab, .pyq-sub-chip, .pyq-mode-btn, .explore-tab, .filter-chip, .apk-theme-btn')) {
-      triggerPetReaction('happy', 750);
-    }
-  }, { passive: true });
-
-  // Smooth CSS blink every 3.6s without replacing SVG DOM
-  setInterval(() => {
-    if (document.hidden || !isPetEnabled()) return;
-    root.classList.add('pet-blinking');
-    setTimeout(() => root.classList.remove('pet-blinking'), 160);
-  }, 3600);
-
-  // Direct Tap on Pet -> happy squint & hop (zero text bubble)
-  root.addEventListener('click', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    triggerPetReaction('happy', 1000);
-  });
-
-  // Dim safely if video viewer is open
-  const observer = new MutationObserver(() => {
-    const recViewer = document.getElementById('recording-viewer');
-    const isVideoOpen = recViewer && !recViewer.classList.contains('hide');
-    if (isVideoOpen) {
-      root.style.opacity = '0.32';
-      dodgePetTo('bottom-right');
-    } else {
-      root.style.removeProperty('opacity');
-    }
-  });
-  observer.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class'] });
-
-  // Touch Drag with edge snap
-  let isDragging = false;
-  let startX = 0, startY = 0, initialLeft = 0, initialTop = 0;
-  let hasMoved = false;
-
-  root.addEventListener('touchstart', (e) => {
-    const t = e.touches[0];
-    isDragging = true;
-    hasMoved = false;
-    startX = t.clientX;
-    startY = t.clientY;
-    const rect = root.getBoundingClientRect();
-    initialLeft = rect.left;
-    initialTop = rect.top;
-    root.style.transition = 'none';
-  }, { passive: true });
-
-  window.addEventListener('touchmove', (e) => {
-    if (!isDragging) return;
-    const t = e.touches[0];
-    const dx = t.clientX - startX;
-    const dy = t.clientY - startY;
-    if (Math.hypot(dx, dy) > 8) hasMoved = true;
-    const newLeft = Math.max(8, Math.min(window.innerWidth - 64, initialLeft + dx));
-    const newTop = Math.max(60, Math.min(window.innerHeight - 80, initialTop + dy));
-    root.style.left = `${newLeft}px`;
-    root.style.top = `${newTop}px`;
-    root.style.bottom = 'auto';
-    root.style.right = 'auto';
-  }, { passive: true });
-
-  window.addEventListener('touchend', () => {
-    if (!isDragging) return;
-    isDragging = false;
-    root.style.transition = 'all 0.38s cubic-bezier(0.16, 1, 0.3, 1)';
-    if (hasMoved) {
-      const rect = root.getBoundingClientRect();
-      if (rect.left < window.innerWidth / 2) {
-        root.style.left = '16px';
-        root.style.right = 'auto';
+      if (Math.abs(dy) < 4) return;
+      if (dy > 0) {
+        setPetLook(0, 1.8, -4);
+        triggerPetReaction('down', 420);
       } else {
-        root.style.left = 'auto';
-        root.style.right = '16px';
+        setPetLook(0, -1.8, 4);
+        triggerPetReaction('up', 420);
       }
-    }
-  }, { passive: true });
-}
+    }, { passive: true });
 
-if (typeof window !== 'undefined') {
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initCompanionPet);
-  } else {
-    initCompanionPet();
+    document.addEventListener('pointerdown', (e) => {
+      if (!petEl || !isPetEnabled() || e.target.closest('#apk-companion-pet')) return;
+      const rect = petEl.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = Math.max(-1, Math.min(1, (e.clientX - cx) / 220));
+      const dy = Math.max(-1, Math.min(1, (e.clientY - cy) / 220));
+      setPetLook((dx * 2.2).toFixed(1), (dy * 1.8).toFixed(1), (dx * 5).toFixed(1));
+      if (e.target.closest('.nav-tab, .filter-chip, .section-mode-tab, .explore-tab, .saarthi-mode-btn')) {
+        triggerPetReaction('nav', 600);
+      } else {
+        clearTimeout(petStateTimer);
+        petStateTimer = setTimeout(() => setPetLook(0, 0, 0), 650);
+      }
+    }, { passive: true });
   }
 }

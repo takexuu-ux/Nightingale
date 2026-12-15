@@ -53,6 +53,9 @@ export async function nnlGet(path, params = {}, { allowPublic = true } = {}) {
     }
     if (!res.ok) return { ok: false, status: res.status, data: null, items: [] };
     const json = await res.json().catch(() => null);
+    if (!json || typeof json !== 'object') {
+      return { ok: false, authRequired: !token, data: null, items: [] };
+    }
     return { ok: true, data: json, items: extractArray(json) };
   } catch (err) {
     return { ok: false, error: err?.message || 'Network error', data: null, items: [] };

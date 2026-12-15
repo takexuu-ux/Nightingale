@@ -22,17 +22,7 @@ const topicChips = document.getElementById('saarthi-topic-chips');
 
 const INITIAL_GREETING = {
   role: 'bot',
-  text: `
-    <p>Namaste! I am <strong>NNL Saarthi</strong>, your dedicated 24/7 AI Clinical Mentor &amp; NORCET Companion.</p>
-    <p>Ask me anything regarding:</p>
-    <ul>
-      <li><strong>Clinical Drug Calculations:</strong> IV drop factor, pediatric dosages, mcg/kg/min infusions.</li>
-      <li><strong>NORCET &amp; Nursing Officer High-Yield:</strong> Priority rationales, Gold Standard nursing interventions.</li>
-      <li><strong>Diagnostics &amp; ECG:</strong> Dysrhythmias, electrolyte imbalances, arterial blood gas (ABG) interpretations.</li>
-      <li><strong>Specialty Concepts:</strong> OBG labor stages, pediatric milestones, emergency resuscitation.</li>
-    </ul>
-    <p>Pick a suggested question above or type your clinical question below!</p>
-  `,
+  text: `<p>Namaste! I’m <strong>NNL Saarthi</strong>. Ask me any clinical question, drug calculation, ABG/ECG interpretation, or NORCET high-yield rationale.</p>`,
   timestamp: Date.now()
 };
 
@@ -542,11 +532,18 @@ if (backBtn) {
 }
 
 if (clearBtn) {
+  const modal = document.getElementById('saarthi-clear-modal');
+  const cancelBtn = document.getElementById('saarthi-clear-cancel');
+  const confirmBtn = document.getElementById('saarthi-clear-confirm');
   clearBtn.addEventListener('click', () => {
-    if (confirm('Clear your conversation history with NNL Saarthi?')) {
-      localStorage.removeItem(SAARTHI_HISTORY_KEY);
-      renderAllMessages();
-    }
+    if (modal) modal.classList.remove('hide');
+  });
+  cancelBtn?.addEventListener('click', () => modal?.classList.add('hide'));
+  modal?.addEventListener('click', (e) => { if (e.target === modal) modal.classList.add('hide'); });
+  confirmBtn?.addEventListener('click', () => {
+    localStorage.removeItem(SAARTHI_HISTORY_KEY);
+    modal?.classList.add('hide');
+    renderAllMessages();
   });
 }
 
@@ -618,7 +615,6 @@ document.addEventListener('DOMContentLoaded', () => {
     tabTips?.classList.toggle('active', which === 'tips');
     tabTutors?.classList.toggle('active', which === 'tutors');
     if (inputFooter) inputFooter.style.display = which === 'chat' ? '' : 'none';
-    if (chipsWrap) chipsWrap.style.display = which === 'chat' ? '' : 'none';
   };
 
   const CURATED_SAARTHI_TIPS = [
@@ -654,7 +650,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ];
     const allCards = serverCards.length ? serverCards : CURATED_SAARTHI_TIPS;
     const authBanner = !getRealAccessToken()
-      ? `<div style="background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;"><span style="font-size:12.5px;color:var(--text-secondary);">Sign in with your mobile number to sync live NNL Tips &amp; Likes.</span><button type="button" class="btn-note-view saarthi-signin-btn" style="height:30px;padding:0 12px;font-size:12px;cursor:pointer;">Sign In</button></div>`
+      ? `<div style="background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;"><span style="font-size:12.5px;color:var(--text-secondary);flex:1;min-width:180px;">Sign in with your mobile number to sync live NNL Tips &amp; Likes.</span><button type="button" class="nnl-signin-btn-primary saarthi-signin-btn" style="flex:0 0 auto;height:32px;padding:0 14px;font-size:12px;border-radius:10px;">Sign In</button></div>`
       : '';
     chatLog.innerHTML = `<div style="display:flex;flex-direction:column;gap:10px;padding:12px;">
       ${authBanner}
