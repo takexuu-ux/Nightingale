@@ -907,13 +907,8 @@ async function openSubjectPage(subject) {
   subjectDetailView?.classList.remove('hide');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 
-  // Keep Option Button permanently visible across catalog and detail views
-  const ham = document.getElementById('apk-hamburger-btn');
-  if (ham && !document.body.classList.contains('apk-side-open')) {
-    ham.style.setProperty('display', 'inline-flex', 'important');
-    ham.style.setProperty('visibility', 'visible', 'important');
-    ham.style.setProperty('opacity', '1', 'important');
-  }
+  // Sync Option Button visibility cleanly
+  window.__nnlSyncHamburgerVisibility?.();
 
   const cleanTitle = (subject.title || 'Videos').replace(/\s*\([^)]*\)\s*$/, '').trim() || subject.title;
   const titleEl = document.getElementById('subject-detail-title');
@@ -947,14 +942,18 @@ async function openSubjectPage(subject) {
   }
 
   // If not preloaded, fetch on demand
-  if (!localStorage.getItem('nnl_access_token')) {
+  if (!getRealAccessToken()) {
     subjectLecturesContainer.innerHTML = `
       <div class="notes-empty-state">
-        <h3 class="notes-empty-title">Sign In Required</h3>
-        <p class="notes-empty-desc">Log in on the Live Classes home page with your registered mobile number to load and stream this subject's lectures.</p>
-        <a href="/" class="btn-note-view" style="display:inline-flex;margin-top:0.85rem;text-decoration:none;">Go to Login</a>
+        <h3 class="notes-empty-title">Log in to Watch Videos</h3>
+        <p class="notes-empty-desc">Notes, Tests, and Question Papers stay open without OTP. Log in with your mobile number to load and stream video classes.</p>
+        <button id="videos-subject-login-btn" type="button" class="btn-note-view" style="display:inline-flex;margin-top:0.85rem;cursor:pointer;">Log in with Number</button>
       </div>
     `;
+    document.getElementById('videos-subject-login-btn')?.addEventListener('click', () => {
+      clearGuestFlags();
+      window.location.href = '/index.html?login=1';
+    });
     if (topicFiltersBar) topicFiltersBar.style.display = 'none';
     return;
   }
@@ -977,13 +976,8 @@ function closeSubjectPage() {
   subjectDetailView?.classList.add('hide');
   subjectsCatalogView?.classList.remove('hide');
 
-  // Ensure Option Button remains visible
-  const ham = document.getElementById('apk-hamburger-btn');
-  if (ham && !document.body.classList.contains('apk-side-open')) {
-    ham.style.setProperty('display', 'inline-flex', 'important');
-    ham.style.setProperty('visibility', 'visible', 'important');
-    ham.style.setProperty('opacity', '1', 'important');
-  }
+  // Sync Option Button visibility cleanly
+  window.__nnlSyncHamburgerVisibility?.();
 }
 
 function formatLectureDate(d) {
@@ -1054,11 +1048,15 @@ function renderSubjectLecturesList() {
     if (videos.length === 0 && errType === 'auth') {
       subjectLecturesContainer.innerHTML = `
         <div class="notes-empty-state">
-          <h3 class="notes-empty-title">Session Expired</h3>
-          <p class="notes-empty-desc">Your NNL login session expired or was signed in on another device. Sign in again to load ${escapeHtml(currentOpenSubject.title)} lectures.</p>
-          <a href="/" class="btn-note-view" style="display:inline-flex;margin-top:0.85rem;text-decoration:none;">Sign In Again</a>
+          <h3 class="notes-empty-title">Log in to Watch Videos</h3>
+          <p class="notes-empty-desc">Your session expired or you browsed without logging in. Sign in with your mobile number to watch ${escapeHtml(currentOpenSubject.title)} classes.</p>
+          <button id="videos-auth-login-btn" type="button" class="btn-note-view" style="display:inline-flex;margin-top:0.85rem;cursor:pointer;">Log in with Number</button>
         </div>
       `;
+      document.getElementById('videos-auth-login-btn')?.addEventListener('click', () => {
+        clearGuestFlags();
+        window.location.href = '/index.html?login=1';
+      });
       return;
     }
     if (videos.length === 0 && errType) {
@@ -1345,9 +1343,11 @@ async function openRecordingPlayer(recording) {
   }
 
   const isBatch = Boolean(currentOpenSubject?.isBatch103);
+  const activeTokenPrecheck = getRealAccessToken();
 
-  // If in native Android app, directly launch native player with zero flicker / web popup
-  if (window.AndroidVideoBridge && typeof window.AndroidVideoBridge.playVideoWithAuth === 'function') {
+  // If browsing without a mobile login and lecture has no open MP4 URL,
+  // launch native only when logged in; otherwise show clean Login + Study Notes prompt.
+  if (activeTokenPrecheck && window.AndroidVideoBridge && typeof window.AndroidVideoBridge.playVideoWithAuth === 'function') {
     hydrateAndroidAuthSession();
     const tk = getRealAccessToken() || '';
     const pdfUrl = recording.notePdfUrl || '';
@@ -1505,22 +1505,24 @@ async function openRecordingPlayer(recording) {
   });
 
   const activeToken = getRealAccessToken();
-  const hasNativeBridge = typeof window !== 'undefined' && (window.AndroidVideoBridge || hasNativeOfflineBridge());
-  if (!hasNativeBridge && !activeToken && !recording.videoUrl) {
+  if (!activeToken && !recording.videoUrl) {
     loader.remove();
     if (noUrlEl) {
       const errTitle = document.getElementById('recording-error-title');
       const errDesc = document.getElementById('recording-error-desc');
-      if (errTitle) errTitle.textContent = 'Login Required to Watch';
+      if (errTitle) errTitle.textContent = 'Log in to Watch Video';
       if (errDesc) {
         errDesc.innerHTML = recording.notePdfUrl
-          ? `Please log in with your registered mobile number to stream this class.<br><span style="color:var(--text-secondary);font-weight:500;">Study notes are available below:</span>`
-          : 'Please log in with your registered mobile number on the Home page to stream lectures.';
+          ? `Log in with your mobile number to play this class.<br><span style="color:var(--text-secondary);font-weight:500;">Study notes stay available below:</span>`
+          : 'Log in with your mobile number to watch classes and videos.';
       }
       if (retryBtn) {
-        retryBtn.textContent = 'Go to Login';
+        retryBtn.textContent = 'Log in with Number';
         retryBtn.style.display = 'inline-flex';
-        retryBtn.onclick = () => { window.location.href = '/index.html#login'; };
+        retryBtn.onclick = () => {
+          clearGuestFlags();
+          window.location.href = '/index.html?login=1';
+        };
       }
       noUrlEl.classList.remove('hide');
     }

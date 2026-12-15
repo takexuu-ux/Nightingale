@@ -404,15 +404,21 @@ function clearAlert() {
 
 // Check if user is already logged in
 function checkLoginState() {
-  let token = localStorage.getItem('nnl_access_token');
+  const params = new URLSearchParams(window.location.search);
+  const wantsMobileLogin = window.location.hash === '#login' || params.get('login') === '1';
+  if (wantsMobileLogin && !getRealAccessToken()) {
+    try { clearAllAuthSession({ markExplicitLogout: true }); } catch {}
+    try { window.history.replaceState(null, '', '/'); } catch {}
+  }
+
+  let token = getRealAccessToken();
 
   // Purge any legacy guest token
-  if (token === 'GUEST_DEMO_TOKEN') {
+  if (localStorage.getItem('nnl_access_token') === 'GUEST_DEMO_TOKEN') {
     localStorage.removeItem('nnl_access_token');
     if (localStorage.getItem('nnl_phone') === 'Guest User') {
       localStorage.removeItem('nnl_phone');
     }
-    token = null;
   }
 
   const savedPhone = localStorage.getItem('nnl_phone');
@@ -421,13 +427,13 @@ function checkLoginState() {
   const tweaksWidget = document.querySelector('.cyber-tweaks-widget');
 
   // Pre-fill phone field if they have logged in before
-  if (savedPhone && phoneInput && savedPhone !== 'Guest User' && !isNaN(savedPhone.replace(/\s+/g, ''))) {
+  if (savedPhone && phoneInput && savedPhone !== 'Guest User' && savedPhone !== 'Guest Student' && !isNaN(savedPhone.replace(/\s+/g, ''))) {
     phoneInput.value = savedPhone;
   } else if (phoneInput) {
     phoneInput.value = '';
   }
 
-  const isGuest = localStorage.getItem('nnl_guest_mode') === 'true';
+  const isGuest = !token && localStorage.getItem('nnl_guest_mode') === 'true';
 
   if (token || isGuest) {
     // Transition UI to open access / logged-in state
@@ -3444,8 +3450,34 @@ function renderHomeDateCalendar(poolClasses, isLoading = false) {
       classListContainer.classList.add('hide');
       if (emptyState) {
         emptyState.classList.remove('hide');
+        const isGuestViewer = !getRealAccessToken();
         const emptyTitle = emptyState.querySelector('.apk-empty-title');
-        if (emptyTitle) emptyTitle.textContent = isToday ? 'No classes scheduled for today' : `No lectures scheduled on ${dayNames[targetDate.getDay()]}, ${targetDate.getDate()} ${monthNames[targetDate.getMonth()]}`;
+        if (emptyTitle) {
+          emptyTitle.textContent = isGuestViewer
+            ? 'Log in with mobile number to watch classes & videos'
+            : (isToday ? 'No classes scheduled for today' : `No lectures scheduled on ${dayNames[targetDate.getDay()]}, ${targetDate.getDate()} ${monthNames[targetDate.getMonth()]}`);
+        }
+        let guestBtn = emptyState.querySelector('.apk-guest-login-btn');
+        if (isGuestViewer) {
+          if (!guestBtn) {
+            guestBtn = document.createElement('button');
+            guestBtn.type = 'button';
+            guestBtn.className = 'btn btn-primary apk-guest-login-btn';
+            guestBtn.style.cssText = 'margin-top:10px;padding:9px 18px;border-radius:11px;font-size:12.5px;font-weight:700;cursor:pointer;';
+            guestBtn.textContent = 'Log in to Watch Classes';
+            guestBtn.addEventListener('click', () => {
+              if (typeof window.__nnlGoToMobileLogin === 'function') {
+                window.__nnlGoToMobileLogin();
+              } else {
+                handleLogout();
+              }
+            });
+            emptyState.appendChild(guestBtn);
+          }
+          guestBtn.style.display = 'inline-flex';
+        } else if (guestBtn) {
+          guestBtn.remove();
+        }
       }
     }
   }
@@ -3754,6 +3786,17 @@ async function resumeLecture(recId, btnEl) {
   const map = getWatchHistory();
   const item = map[String(recId)] || {};
   const tk = getRealAccessToken() || '';
+  if (!tk && !item.videoUrl) {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.innerHTML = '<svg width="11" height="11" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><span>Resume</span>';
+    }
+    const wantLogin = typeof window.showCustomConfirm === 'function'
+      ? await window.showCustomConfirm('Log in with your registered mobile number to stream this video lecture.', 'Mobile Login Required', 'Log in Now')
+      : true;
+    if (wantLogin) window.__nnlGoToMobileLogin?.();
+    return;
+  }
 
   if (btnEl) {
     btnEl.disabled = true;
@@ -4463,12 +4506,16 @@ async function handleJoinClassroomClick(e) {
   const btn = e.target.closest('.join-embedded-btn');
   if (!btn) return;
 
-  const token = localStorage.getItem('nnl_access_token');
-  if (!token || token === 'GUEST_OPEN_ACCESS') {
-    await showCustomAlert(
-      'Live streaming requires logging in with your registered mobile number and OTP. All Question Papers, Notes, and Tests remain fully accessible without OTP.',
-      'Mobile Login Required'
-    );
+  const token = getRealAccessToken();
+  if (!token) {
+    const goLogin = typeof window.showCustomConfirm === 'function'
+      ? await window.showCustomConfirm(
+          'Live classes and video lectures require signing in with your registered mobile number and OTP.',
+          'Log in to Watch Classes',
+          'Log in Now'
+        )
+      : true;
+    if (goLogin) window.__nnlGoToMobileLogin?.();
     return;
   }
 
@@ -5409,13 +5456,11 @@ async function refreshAccessToken() {
 
 // Logout handler
 function handleLogout() {
-  sessionStorage.setItem('nnl_explicit_logout', 'true');
-  localStorage.removeItem('nnl_access_token');
-  localStorage.removeItem('nnl_refresh_token');
+  clearAllAuthSession({ markExplicitLogout: true });
   clearApkSession();
-  // Preserving schedule cache so re-logging in renders the timetable in 0ms without waiting!
   // Keep nnl_phone to make re-login easier, unless it was a Guest session!
-  if (localStorage.getItem('nnl_phone') === 'Guest User') {
+  const ph = localStorage.getItem('nnl_phone');
+  if (ph === 'Guest User' || ph === 'Guest Student') {
     localStorage.removeItem('nnl_phone');
   }
   clearAlert();
@@ -5426,6 +5471,13 @@ function handleLogout() {
   }
   try { window.history.replaceState(null, '', '/'); } catch {}
   checkLoginState();
+}
+
+if (typeof window !== 'undefined') {
+  window.__nnlGoToMobileLogin = () => {
+    handleLogout();
+    try { phoneInput?.focus(); } catch {}
+  };
 }
 
 logoutBtn.addEventListener('click', handleLogout);

@@ -5825,7 +5825,7 @@ body:not(.apk-is-auth) #apk-auth-botanical {
 #apk-side-panel {
   position: fixed;
   inset: 0;
-  z-index: 9700;
+  z-index: 35000 !important;
   display: flex;
   justify-content: flex-start !important; /* Opens from LEFT side */
   pointer-events: auto;
@@ -12873,6 +12873,44 @@ body.in-classroom #apk-companion-pet {
   .apk-hamburger-btn {
     position: static !important;
   }
+}
+
+/* Guarantee Options Button stays completely hidden whenever Side Panel is open */
+html.apk-side-open #apk-hamburger-btn,
+html.apk-side-open .apk-hamburger-btn,
+body.apk-side-open #apk-hamburger-btn,
+body.apk-side-open .apk-hamburger-btn,
+body:has(#apk-side-panel:not(.hide)) #apk-hamburger-btn,
+body:has(#apk-side-panel:not(.hide)) .apk-hamburger-btn {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.apk-empty-classes:has(.apk-guest-login-btn) {
+  flex-direction: column !important;
+  justify-content: center !important;
+  align-items: center !important;
+  text-align: center !important;
+  gap: 8px !important;
+  padding: 20px 18px !important;
+}
+
+.apk-empty-classes:has(.apk-guest-login-btn) .apk-empty-pulse {
+  display: none !important;
+}
+
+#apk-sheet-logout-btn.is-guest-login {
+  background: linear-gradient(135deg, rgba(142, 116, 229, 0.24) 0%, rgba(109, 76, 230, 0.28) 100%) !important;
+  border-color: rgba(167, 139, 250, 0.45) !important;
+  color: #DDD6FE !important;
+}
+
+[data-theme="light"] #apk-sheet-logout-btn.is-guest-login {
+  background: linear-gradient(135deg, #7C5CE0 0%, #6D4CE6 100%) !important;
+  border-color: transparent !important;
+  color: #FFFFFF !important;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════

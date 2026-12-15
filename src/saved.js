@@ -8,7 +8,7 @@ import {
 import { MASTER_NOTES_BY_SUBJECT } from './data/allSubjectsNotes.js';
 import { PRESEEDED_VIDEOS_BY_SUBJECT } from './data/allVideosCatalog.js';
 import { hydrateAndroidAuthSession, fetchFreshVdoCipherOtp, fetchOfflineVdoCipherOtp } from './utils/batch104Sync.js';
-import { getRealAccessToken } from './utils/authSession.js';
+import { getRealAccessToken, clearGuestFlags } from './utils/authSession.js';
 import { getPdfPreviewSrc } from './config/appMode.js';
 
 hydrateAndroidAuthSession();
@@ -412,9 +412,41 @@ async function openLectureViewer(rec) {
 
 async function loadLectureStream(rec) {
   const errDesc = document.getElementById('recording-error-desc');
+  const videoUrl = rec.url || rec.videoUrl;
+  const token = getRealAccessToken();
+  if (!token && !videoUrl) {
+    if (errDesc) errDesc.textContent = 'Log in with your mobile number to watch saved classes and video lectures.';
+    if (recordingRetryBtn) {
+      recordingRetryBtn.textContent = 'Log in with Number';
+      recordingRetryBtn.style.display = 'inline-flex';
+      recordingRetryBtn.onclick = () => {
+        clearGuestFlags();
+        window.location.href = '/index.html?login=1';
+      };
+    }
+    return;
+  }
   try {
     if (errDesc) errDesc.textContent = 'Loading lecture...';
     const recId = rec.recId || rec.id;
+
+    if (token && window.AndroidVideoBridge?.playVideoWithAuth) {
+      recordingViewer?.classList.add('hide');
+      document.body.classList.remove('modal-open');
+      window.AndroidVideoBridge.playVideoWithAuth(
+        '',
+        '',
+        rec.title || 'Recorded Lecture',
+        rec.instructor || 'NNL Faculty',
+        String(recId || ''),
+        token,
+        true,
+        rec.notePdfUrl || '',
+        rec.notePdfTitle || ''
+      );
+      return;
+    }
+
     let otpData = null;
     try {
       otpData = await fetchFreshVdoCipherOtp(recId, { isBatch103: true });
@@ -426,16 +458,18 @@ async function loadLectureStream(rec) {
       if (recordingNoUrl) recordingNoUrl.classList.add('hide');
       const body = recordingViewer.querySelector('.recording-viewer-body');
       const iframe = document.createElement('iframe');
+      iframe.id = 'recording-cipher-iframe';
       iframe.className = 'vdocipher-embed-frame';
-      iframe.style.cssText = 'width:100%;height:100%;min-height:360px;border:none;background:#000;';
-      iframe.allow = 'encrypted-media; autoplay; fullscreen';
+      iframe.style.cssText = 'width:100%;height:100%;border:none;background:#000;';
+      iframe.allow = 'encrypted-media *; autoplay *; fullscreen *; picture-in-picture *';
+      iframe.setAttribute('allowfullscreen', 'true');
+      iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
       iframe.src = `https://player.vdocipher.com/v2/?otp=${encodeURIComponent(otpData.otp)}&playbackInfo=${encodeURIComponent(otpData.playbackInfo)}`;
       body.appendChild(iframe);
       return;
     }
 
     // Direct MP4 / HLS fallback
-    const videoUrl = rec.url || rec.videoUrl;
     if (videoUrl && recordingVideo) {
       if (recordingNoUrl) recordingNoUrl.classList.add('hide');
       recordingVideo.src = videoUrl;
@@ -462,6 +496,7 @@ closeRecordingBtn?.addEventListener('click', () => {
 });
 
 recordingRetryBtn?.addEventListener('click', () => {
+  if (!getRealAccessToken() && !(activePlayingRec?.url || activePlayingRec?.videoUrl)) return;
   if (activePlayingRec) loadLectureStream(activePlayingRec);
 });
 

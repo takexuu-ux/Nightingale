@@ -165,11 +165,37 @@ function attachWaterDropMotion() {
   document.addEventListener('pointercancel', releaseAll, { passive: true });
 }
 
+function syncHamburgerVisibility() {
+  const ham = document.getElementById('apk-hamburger-btn');
+  if (!ham) return;
+  const panelOpen = Boolean(document.querySelector('#apk-side-panel:not(.hide)')) ||
+    document.body.classList.contains('apk-side-open') ||
+    document.documentElement.classList.contains('apk-side-open');
+  const isAuth = document.body.classList.contains('apk-is-auth');
+  if (panelOpen || isAuth) {
+    ham.style.setProperty('display', 'none', 'important');
+    ham.style.setProperty('visibility', 'hidden', 'important');
+    ham.style.setProperty('opacity', '0', 'important');
+    ham.style.setProperty('pointer-events', 'none', 'important');
+  } else {
+    ham.style.removeProperty('display');
+    ham.style.removeProperty('visibility');
+    ham.style.removeProperty('opacity');
+    ham.style.removeProperty('pointer-events');
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.__nnlSyncHamburgerVisibility = syncHamburgerVisibility;
+}
+
 export function openSidePanel() {
   const panel = document.getElementById('apk-side-panel');
   if (panel) {
     panel.classList.remove('hide');
+    document.documentElement.classList.add('apk-side-open');
     document.body.classList.add('apk-side-open');
+    syncHamburgerVisibility();
     syncPetSelectionUI();
   }
 }
@@ -178,7 +204,9 @@ export function closeSidePanel() {
   const panel = document.getElementById('apk-side-panel');
   if (panel) {
     panel.classList.add('hide');
+    document.documentElement.classList.remove('apk-side-open');
     document.body.classList.remove('apk-side-open');
+    syncHamburgerVisibility();
   }
 }
 
@@ -321,7 +349,7 @@ function buildSidePanel() {
       <div class="apk-side-card apk-ota-update-card" style="padding:10px 14px; margin-bottom:8px;">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
           <div class="apk-side-section-title" style="margin:0;font-size:12.5px;">App Updates</div>
-          <span id="apk-side-ver-tag" class="apk-ota-badge" style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(124,58,237,0.18);color:var(--accent);border:1px solid rgba(167,139,250,0.3);">v1.0.49</span>
+          <span id="apk-side-ver-tag" class="apk-ota-badge" style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(124,58,237,0.18);color:var(--accent);border:1px solid rgba(167,139,250,0.3);">v1.0.51</span>
         </div>
         <div style="display:flex;flex-direction:column;width:100%;gap:6px;">
           <button type="button" id="apk-side-check-update-btn" class="apk-theme-btn" style="width:100%;justify-content:center;height:34px;font-size:12px;font-weight:700;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);color:var(--text-primary);border-radius:9px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:0 12px;transition:all 0.2s ease;">
@@ -336,9 +364,9 @@ function buildSidePanel() {
         <div id="apk-update-status-msg" style="font-size:11px;color:var(--text-secondary);font-weight:600;display:none;margin-top:4px;text-align:center;"></div>
       </div>
 
-      <!-- Bottom Pinned Footer: Sign Out -->
+      <!-- Bottom Pinned Footer: Sign Out / Mobile Login -->
       <div class="apk-side-footer">
-        <button id="apk-sheet-logout-btn" type="button" class="apk-signout-btn">
+        <button id="apk-sheet-logout-btn" type="button" class="apk-signout-btn ${getRealAccessToken() ? '' : 'is-guest-login'}">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
           <span id="apk-sheet-logout-txt">${getRealAccessToken() ? 'Sign Out' : 'Log in with Mobile Number'}</span>
         </button>
@@ -822,13 +850,19 @@ function buildSidePanel() {
   // Auto-check on sidebar render
   setTimeout(() => performOtaCheck(true), 1200);
 
-  // Sign out / Switch Account
+  // Sign out / Log in with Mobile Number
   panel.querySelector('#apk-sheet-logout-btn')?.addEventListener('click', () => {
+    closeSidePanel();
+    const isRealUser = Boolean(getRealAccessToken());
+    if (!isRealUser && typeof window.__nnlGoToMobileLogin === 'function') {
+      window.__nnlGoToMobileLogin();
+      return;
+    }
     try { localStorage.removeItem('nnl_phone'); } catch (_) {}
     try { localStorage.removeItem('nnl_user_phone'); } catch (_) {}
     try { localStorage.removeItem('nnl_user_id'); } catch (_) {}
     clearAllAuthSession({ markExplicitLogout: true });
-    window.location.replace('/');
+    window.location.replace(isRealUser ? '/' : '/index.html?login=1');
   });
 
   syncThemeButtons();
@@ -1277,13 +1311,7 @@ function normalizeHeaderAndChrome() {
     }
 
     const btn = document.getElementById('apk-hamburger-btn');
-    if (btn) {
-      if (isAuth) {
-        btn.style.setProperty('display', 'none', 'important');
-      } else {
-        btn.style.removeProperty('display');
-      }
-    }
+    syncHamburgerVisibility();
 
     const drawer = document.getElementById('apk-side-drawer');
     if (drawer && isAuth) {
@@ -1642,19 +1670,7 @@ function initApkShell() {
         pill.style.transform = `translate3d(${curActive.offsetLeft}px, ${curActive.offsetTop}px, 0)`;
       }
 
-      // Keep option button visible across all pages and views (only hide on unauthenticated login screen or when side drawer is open)
-      const ham = document.getElementById('apk-hamburger-btn');
-      if (ham) {
-        if (document.body.classList.contains('apk-side-open') || document.body.classList.contains('apk-is-auth')) {
-          ham.style.setProperty('display', 'none', 'important');
-          ham.style.setProperty('visibility', 'hidden', 'important');
-        } else {
-          ham.style.removeProperty('display');
-          ham.style.removeProperty('visibility');
-          ham.style.removeProperty('opacity');
-          ham.style.removeProperty('pointer-events');
-        }
-      }
+      syncHamburgerVisibility();
     });
   };
 
