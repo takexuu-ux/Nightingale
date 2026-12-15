@@ -1,7 +1,6 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "trailingSlash": false,
   "cleanUrls": false,
   "redirects": [
     {
@@ -17,60 +16,20 @@
   ],
   "rewrites": [
     {
-      "source": "/api/auth/v2/login/otp/send",
-      "destination": "https://prod-api.nnlone.com/auth/v2/login/otp/send/"
+      "source": "/api/zoom-proxy",
+      "destination": "/api/zoom-proxy"
     },
     {
-      "source": "/api/auth/v2/login/otp/send/",
-      "destination": "https://prod-api.nnlone.com/auth/v2/login/otp/send/"
+      "source": "/api/zoom-proxy/",
+      "destination": "/api/zoom-proxy"
     },
     {
-      "source": "/api/auth/login/otp/validate",
-      "destination": "https://prod-api.nnlone.com/auth/login/otp/validate/"
+      "source": "/api/proxy",
+      "destination": "/api/proxy"
     },
     {
-      "source": "/api/auth/login/otp/validate/",
-      "destination": "https://prod-api.nnlone.com/auth/login/otp/validate/"
-    },
-    {
-      "source": "/api/auth/token/refresh",
-      "destination": "https://prod-api.nnlone.com/auth/token/refresh/"
-    },
-    {
-      "source": "/api/auth/token/refresh/",
-      "destination": "https://prod-api.nnlone.com/auth/token/refresh/"
-    },
-    {
-      "source": "/api/cms/v2/live_classes",
-      "destination": "https://prod-api.nnlone.com/cms/v2/live_classes/"
-    },
-    {
-      "source": "/api/cms/v2/live_classes/",
-      "destination": "https://prod-api.nnlone.com/cms/v2/live_classes/"
-    },
-    {
-      "source": "/api/cms/v2/live_classes_recordings",
-      "destination": "https://prod-api.nnlone.com/cms/v2/live_classes_recordings/"
-    },
-    {
-      "source": "/api/cms/v2/live_classes_recordings/",
-      "destination": "https://prod-api.nnlone.com/cms/v2/live_classes_recordings/"
-    },
-    {
-      "source": "/api/cms/v2/live_classes/:id",
-      "destination": "https://prod-api.nnlone.com/cms/v2/live_classes/:id/"
-    },
-    {
-      "source": "/api/cms/v2/live_classes/:id/",
-      "destination": "https://prod-api.nnlone.com/cms/v2/live_classes/:id/"
-    },
-    {
-      "source": "/api/cms/batches",
-      "destination": "https://prod-api.nnlone.com/cms/batches/"
-    },
-    {
-      "source": "/api/cms/batches/",
-      "destination": "https://prod-api.nnlone.com/cms/batches/"
+      "source": "/api/:path*",
+      "destination": "/api/proxy?__proxy_path=:path*"
     },
     {
       "source": "/zoom-subdomain/:subdomain/:path*",
@@ -127,10 +86,6 @@
     {
       "source": "/csrf/:path*",
       "destination": "/api/zoom-proxy/?path=csrf/:path*"
-    },
-    {
-      "source": "/api/:path*",
-      "destination": "https://prod-api.nnlone.com/:path*"
     }
   ],
   "headers": [

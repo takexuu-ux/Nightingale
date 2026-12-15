@@ -359,13 +359,16 @@ function renderPriorityTopics(topics) {
       </li>
     `).join('');
 
-    // Exam questions
-    const questionsHtml = (topic.questions || []).map(q => `
+    // Exam questions (cleanly strip "Target: X Handwritten Pages" clutter)
+    const questionsHtml = (topic.questions || []).map(q => {
+      const cleanWeight = (q.weight || '').replace(/\s*\|\s*Target:[^•|]*/gi, '').trim();
+      return `
       <div class="pyq-q-row">
-        <div class="pyq-q-badge">${q.paperBadge} • ${q.weight}</div>
+        <div class="pyq-q-badge">${q.paperBadge}${cleanWeight ? ` • ${cleanWeight}` : ''}</div>
         <div class="pyq-q-text">${q.questionText}</div>
       </div>
-    `).join('');
+    `;
+    }).join('');
 
     const rep = topic.repeatCount >= 4 ? 4 : (topic.repeatCount || 1);
     const badgeLabel = rep === 1 ? '1x Asked in Exam' : `${rep}x Repeated in NTRUHS`;

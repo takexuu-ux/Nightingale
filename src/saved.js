@@ -8,6 +8,7 @@ import {
 import { MASTER_NOTES_BY_SUBJECT } from './data/allSubjectsNotes.js';
 import { PRESEEDED_VIDEOS_BY_SUBJECT } from './data/allVideosCatalog.js';
 import { hydrateAndroidAuthSession, fetchFreshVdoCipherOtp, fetchOfflineVdoCipherOtp } from './utils/batch104Sync.js';
+import { getRealAccessToken } from './utils/authSession.js';
 import { getPdfPreviewSrc } from './config/appMode.js';
 
 hydrateAndroidAuthSession();
@@ -23,7 +24,7 @@ let serverNotes = [];
 let serverTests = [];
 
 async function syncServerBookmarks() {
-  const token = localStorage.getItem('nnl_access_token') || sessionStorage.getItem('nnl_access_token') || '';
+  const token = getRealAccessToken();
   if (!token) return;
 
   const headers = {

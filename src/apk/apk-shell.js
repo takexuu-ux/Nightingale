@@ -1,6 +1,7 @@
 // Red Sapphire Hinglish APK — Scratch Minimal UI Shell & Liquid Motion Engine
 import './apk-ui.css';
 import botanicalImgUrl from './botanical-heart-lungs.png';
+import { clearAllAuthSession, getRealAccessToken, isGuestSession } from '../utils/authSession.js';
 import {
   initPetSystem,
   isPetEnabled,
@@ -320,7 +321,7 @@ function buildSidePanel() {
       <div class="apk-side-card apk-ota-update-card" style="padding:10px 14px; margin-bottom:8px;">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
           <div class="apk-side-section-title" style="margin:0;font-size:12.5px;">App Updates</div>
-          <span id="apk-side-ver-tag" class="apk-ota-badge" style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(124,58,237,0.18);color:var(--accent);border:1px solid rgba(167,139,250,0.3);">v1.0.33</span>
+          <span id="apk-side-ver-tag" class="apk-ota-badge" style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(124,58,237,0.18);color:var(--accent);border:1px solid rgba(167,139,250,0.3);">v1.0.49</span>
         </div>
         <div style="display:flex;flex-direction:column;width:100%;gap:6px;">
           <button type="button" id="apk-side-check-update-btn" class="apk-theme-btn" style="width:100%;justify-content:center;height:34px;font-size:12px;font-weight:700;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);color:var(--text-primary);border-radius:9px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:0 12px;transition:all 0.2s ease;">
@@ -339,7 +340,7 @@ function buildSidePanel() {
       <div class="apk-side-footer">
         <button id="apk-sheet-logout-btn" type="button" class="apk-signout-btn">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-          <span id="apk-sheet-logout-txt">${localStorage.getItem('nnl_access_token') ? 'Sign Out' : 'Log in with Mobile Number'}</span>
+          <span id="apk-sheet-logout-txt">${getRealAccessToken() ? 'Sign Out' : 'Log in with Mobile Number'}</span>
         </button>
       </div>
     </div>
@@ -412,6 +413,18 @@ function buildSidePanel() {
   let updatePendingType = null; // null | 'web' | 'apk'
   let pendingVersionStr = '';
 
+  // Hydrate real installed version right away without waiting for check click
+  fetch(`/__ota/status?t=${Date.now()}`)
+    .then(r => (r.ok ? r.json() : null))
+    .then(st => {
+      if (st && sideVerTag) {
+        const nat = st.nativeVersionCode || 49;
+        const web = st.webVersion || '';
+        sideVerTag.textContent = web ? `v1.0.${nat} • w${web}` : `v1.0.${nat}`;
+      }
+    })
+    .catch(() => {});
+
   async function downloadAndSaveApk(targetBtnEl, modalWrap) {
     const progressWrap = modalWrap ? modalWrap.querySelector('#apk-modal-progress-wrap') : null;
     const progressTxt = modalWrap ? modalWrap.querySelector('#apk-modal-progress-txt') : null;
@@ -453,9 +466,9 @@ function buildSidePanel() {
         }
       }
 
-      await fetch('/__ota/open-downloads', { method: 'POST' }).catch(() => {});
+      await fetch('/__ota/launch-installer', { method: 'POST' }).catch(() => {});
       if (sideStatusMsg) {
-        sideStatusMsg.textContent = 'Download complete';
+        sideStatusMsg.textContent = 'Ready — Tap Install to finish update';
         sideStatusMsg.style.color = '#10B981';
         sideStatusMsg.style.display = 'block';
       }
@@ -637,25 +650,8 @@ function buildSidePanel() {
         const hasWeb = Boolean(data.hasWebUpdate);
         const hasNative = Boolean(data.hasNativeUpdate);
 
-        if (hasWeb) {
-          updatePendingType = 'web';
-          pendingVersionStr = `v${data.remoteWebVersion || 92}`;
-          if (sideVerTag) {
-            sideVerTag.textContent = `${pendingVersionStr} Ready`;
-            sideVerTag.style.background = 'rgba(16, 185, 129, 0.16)';
-            sideVerTag.style.color = '#10b981';
-            sideVerTag.style.borderColor = 'rgba(16, 185, 129, 0.3)';
-          }
-          if (sideCheckBtn) {
-            sideCheckBtn.disabled = false;
-            sideCheckBtn.innerHTML = `<span id="apk-side-check-txt">Install Update (${pendingVersionStr})</span>`;
-            sideCheckBtn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
-            sideCheckBtn.style.borderColor = '#10b981';
-            sideCheckBtn.style.color = '#ffffff';
-          }
-          if (sideDownloadBtn) sideDownloadBtn.style.display = 'none';
-          showUpdatePromptModal('web', pendingVersionStr, !isAuto);
-        } else if (hasNative) {
+        // Native APK takes priority whenever a newer APK exists so users get 1 single update, never 2 consecutive prompts
+        if (hasNative) {
           updatePendingType = 'apk';
           pendingVersionStr = `v1.0.${data.remoteNativeVersionCode}`;
           if (sideVerTag) {
@@ -675,10 +671,30 @@ function buildSidePanel() {
             sideDownloadBtn.style.display = 'inline-flex';
           }
           showUpdatePromptModal('apk', pendingVersionStr, !isAuto);
+        } else if (hasWeb) {
+          updatePendingType = 'web';
+          pendingVersionStr = `v${data.remoteWebVersion}`;
+          if (sideVerTag) {
+            sideVerTag.textContent = `${pendingVersionStr} Ready`;
+            sideVerTag.style.background = 'rgba(16, 185, 129, 0.16)';
+            sideVerTag.style.color = '#10b981';
+            sideVerTag.style.borderColor = 'rgba(16, 185, 129, 0.3)';
+          }
+          if (sideCheckBtn) {
+            sideCheckBtn.disabled = false;
+            sideCheckBtn.innerHTML = `<span id="apk-side-check-txt">Install Update (${pendingVersionStr})</span>`;
+            sideCheckBtn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+            sideCheckBtn.style.borderColor = '#10b981';
+            sideCheckBtn.style.color = '#ffffff';
+          }
+          if (sideDownloadBtn) sideDownloadBtn.style.display = 'none';
+          showUpdatePromptModal('web', pendingVersionStr, !isAuto);
         } else {
           updatePendingType = null;
           if (sideVerTag) {
-            sideVerTag.textContent = `v1.0.${data.currentNativeVersionCode || 39}`;
+            const nat = data.currentNativeVersionCode || 49;
+            const web = data.currentWebVersion || '';
+            sideVerTag.textContent = web ? `v1.0.${nat} • w${web}` : `v1.0.${nat}`;
             sideVerTag.style.background = 'rgba(124,58,237,0.18)';
             sideVerTag.style.color = 'var(--accent)';
             sideVerTag.style.borderColor = 'rgba(167,139,250,0.3)';
@@ -808,14 +824,10 @@ function buildSidePanel() {
 
   // Sign out / Switch Account
   panel.querySelector('#apk-sheet-logout-btn')?.addEventListener('click', () => {
-    try { sessionStorage.setItem('nnl_explicit_logout', 'true'); } catch (_) {}
-    try { localStorage.removeItem('nnl_access_token'); } catch (_) {}
-    try { localStorage.removeItem('nnl_refresh_token'); } catch (_) {}
-    try { localStorage.removeItem('nnl_guest_mode'); } catch (_) {}
     try { localStorage.removeItem('nnl_phone'); } catch (_) {}
     try { localStorage.removeItem('nnl_user_phone'); } catch (_) {}
     try { localStorage.removeItem('nnl_user_id'); } catch (_) {}
-    try { window.AndroidAuthBridge?.clearSession?.(); } catch (_) {}
+    clearAllAuthSession({ markExplicitLogout: true });
     window.location.replace('/');
   });
 
@@ -1430,20 +1442,15 @@ function normalizeHeaderAndChrome() {
 }
 
 function enforceAuthGuard() {
-  let token = localStorage.getItem('token') || localStorage.getItem('nnl_access_token') || localStorage.getItem('nnl_auth_token');
-  const isGuest = localStorage.getItem('nnl_guest_mode') === 'true' || token === 'GUEST_OPEN_ACCESS';
-  if (token === 'GUEST_DEMO_TOKEN') {
-    localStorage.removeItem('token');
-    localStorage.removeItem('nnl_access_token');
-    token = null;
-  }
+  const token = getRealAccessToken();
+  const isGuest = isGuestSession();
   const path = window.location.pathname || '/';
   const isSubpage = /\/(all-videos|notes|tests|saved|pyqs)\.html$/i.test(path);
   const explicitOut = sessionStorage.getItem('nnl_explicit_logout') === 'true';
 
-  if (isSubpage && (!token && !isGuest || explicitOut)) {
+  if (isSubpage && ((!token && !isGuest) || explicitOut)) {
     document.documentElement.style.visibility = 'hidden';
-    try { window.AndroidAuthBridge?.clearSession?.(); } catch {}
+    clearAllAuthSession({ markExplicitLogout: explicitOut });
     window.location.replace('/');
     return false;
   }
@@ -1453,13 +1460,34 @@ function enforceAuthGuard() {
     document.body.classList.add('is-logged-in');
     document.documentElement.classList.add('is-logged-in');
   } else if (!isSubpage) {
-    document.body.classList.add('apk-is-auth');
+    document.documentElement.classList.remove('is-logged-in');
+    document.getElementById('nnl-logged-in-pre-paint')?.remove();
+    document.body.classList.remove('is-logged-in');
+    document.body.classList.add('apk-is-auth', 'on-login-screen');
     document.getElementById('app-header')?.classList.add('hide');
     document.getElementById('classroom-dashboard')?.classList.add('hide');
     document.getElementById('auth-screen')?.classList.remove('hide');
   }
   return true;
 }
+
+window.__nnlSyncAuthUi = () => {
+  const authEl = document.getElementById('auth-screen');
+  if (authEl && !authEl.classList.contains('hide')) {
+    document.documentElement.classList.remove('is-logged-in');
+    document.getElementById('nnl-logged-in-pre-paint')?.remove();
+    document.body.classList.remove('is-logged-in');
+    document.body.classList.add('apk-is-auth', 'on-login-screen');
+    const ham = document.getElementById('apk-hamburger-btn');
+    if (ham) {
+      ham.style.setProperty('display', 'none', 'important');
+      ham.style.setProperty('visibility', 'hidden', 'important');
+    }
+    try { normalizeHeaderAndChrome(); } catch {}
+  } else {
+    enforceAuthGuard();
+  }
+};
 
 window.addEventListener('pageshow', () => {
   enforceAuthGuard();
@@ -1727,6 +1755,14 @@ function initApkShell() {
 
   document.addEventListener('click', syncUiState, { passive: true });
   window.addEventListener('popstate', syncUiState, { passive: true });
+
+  const authEl = document.getElementById('auth-screen');
+  if (authEl && typeof MutationObserver !== 'undefined') {
+    const obs = new MutationObserver(() => {
+      window.__nnlSyncAuthUi?.();
+    });
+    obs.observe(authEl, { attributes: true, attributeFilter: ['class'] });
+  }
 }
 
 if (document.readyState === 'loading') {

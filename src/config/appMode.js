@@ -1,4 +1,5 @@
 import { initApkOtaUpdater } from '../utils/otaUpdater.js';
+import { GUEST_TOKEN_VALUE, clearGuestFlags } from '../utils/authSession.js';
 
 // Runtime & Build-Flavor Configuration
 // Normal website keeps both Hinglish & English selectable;
@@ -18,19 +19,24 @@ export function getPdfPreviewSrc(rawPdfUrl) {
   return `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(cleanUrl)}`;
 }
 
+function isRealToken(tk) {
+  return Boolean(tk && tk !== GUEST_TOKEN_VALUE && tk !== 'GUEST_DEMO_TOKEN');
+}
+
 export function restoreApkSessionSync() {
   try {
     if (typeof window === 'undefined' || !window.AndroidAuthBridge) return;
     const raw = window.AndroidAuthBridge.getSessionJson();
     if (!raw) return;
     const saved = JSON.parse(raw);
-    if (saved.access) {
+    if (isRealToken(saved.access)) {
+      clearGuestFlags();
       localStorage.setItem('nnl_access_token', saved.access);
     }
     if (saved.refresh) {
       localStorage.setItem('nnl_refresh_token', saved.refresh);
     }
-    if (saved.phone && !localStorage.getItem('nnl_phone')) {
+    if (saved.phone && saved.phone !== 'Guest Student') {
       localStorage.setItem('nnl_phone', saved.phone);
     }
     if (saved.deviceId && !localStorage.getItem('nnl_device_id')) {
@@ -41,9 +47,11 @@ export function restoreApkSessionSync() {
 
 export function persistApkSession() {
   try {
+    const access = localStorage.getItem('nnl_access_token') || '';
+    if (!isRealToken(access)) return;
     if (typeof window !== 'undefined' && window.AndroidAuthBridge) {
       window.AndroidAuthBridge.saveSession(
-        localStorage.getItem('nnl_access_token') || '',
+        access,
         localStorage.getItem('nnl_refresh_token') || '',
         localStorage.getItem('nnl_phone') || '',
         localStorage.getItem('nnl_device_id') || ''
@@ -62,8 +70,8 @@ export function clearApkSession() {
 
 // Synchronously restore session BEFORE any page script checks nnl_access_token
 restoreApkSessionSync();
-// If already signed in on localStorage (e.g. upgrading from v1.0.1->v1.0.4), back it up immediately
-if (typeof window !== 'undefined' && localStorage.getItem('nnl_access_token')) {
+// Only persist genuine user sessions (never overwrite native session with guest placeholder)
+if (typeof window !== 'undefined' && isRealToken(localStorage.getItem('nnl_access_token'))) {
   persistApkSession();
 }
 

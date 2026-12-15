@@ -1976,10 +1976,13 @@ body.is-logged-in .apk-hamburger-btn {
   font-weight: 800;
 }
 
-/* ── Hide Top Catalog Hero & Search When Inside Subject / Tests Detail View (Avoids 2 Search Bars!) ── */
-body:has(#subject-detail-view:not(.hide)) .notes-hero-header,
-body:has(#notes-subject-view:not(.hide)) .notes-hero-header,
-body:has(#tests-detail-view:not(.hide)) .notes-hero-header {
+/* ── Keep Top Title Bar Visible on Detail View While Hiding Duplicate Search Toggle ── */
+body:has(#subject-detail-view:not(.hide)) .notes-hero-header .apk-search-toggle-btn,
+body:has(#subject-detail-view:not(.hide)) .notes-hero-header .notes-search-wrapper,
+body:has(#notes-subject-view:not(.hide)) .notes-hero-header .apk-search-toggle-btn,
+body:has(#notes-subject-view:not(.hide)) .notes-hero-header .notes-search-wrapper,
+body:has(#tests-detail-view:not(.hide)) .notes-hero-header .apk-search-toggle-btn,
+body:has(#tests-detail-view:not(.hide)) .notes-hero-header .notes-search-wrapper {
   display: none !important;
 }
 
@@ -4269,12 +4272,12 @@ html:not(.is-logged-in) body.apk-is-auth #apk-companion-pet,
 
 #apk-companion-pet {
   position: fixed !important;
-  right: 16px;
-  bottom: 92px;
+  right: 12px;
+  bottom: 78px;
   left: auto;
   top: auto;
-  width: 58px !important;
-  height: 58px !important;
+  width: 48px !important;
+  height: 48px !important;
   z-index: 8400 !important;
   display: flex !important;
   flex-direction: column !important;
@@ -4290,10 +4293,21 @@ html:not(.is-logged-in) body.apk-is-auth #apk-companion-pet,
   transition: opacity 0.25s ease, filter 0.2s ease;
 }
 
+@media (min-width: 880px) and (orientation: landscape), (min-width: 1024px) {
+  #apk-companion-pet {
+    right: 16px;
+    bottom: 16px;
+    width: 52px !important;
+    height: 52px !important;
+  }
+}
+
 @media (max-width: 680px) {
   #apk-companion-pet {
-    width: 58px !important;
-    height: 58px !important;
+    width: 46px !important;
+    height: 46px !important;
+    right: 10px;
+    bottom: 76px;
   }
 }
 
@@ -4319,8 +4333,8 @@ html:not(.is-logged-in) body.apk-is-auth #apk-companion-pet,
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 58px;
-  height: 58px;
+  width: 100%;
+  height: 100%;
   filter: drop-shadow(0 6px 14px rgba(234, 88, 12, 0.35));
   transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -4328,8 +4342,8 @@ html:not(.is-logged-in) body.apk-is-auth #apk-companion-pet,
 .koda-svg,
 .mochi-svg,
 .nova-svg {
-  width: 58px !important;
-  height: 58px !important;
+  width: 100% !important;
+  height: 100% !important;
   display: block !important;
   pointer-events: none !important;
   user-select: none !important;
@@ -4871,7 +4885,7 @@ html:not(.is-logged-in) body.apk-is-auth #apk-companion-pet,
   .main-content {
     padding-left: 12px !important;
     padding-right: 12px !important;
-    padding-bottom: calc(var(--dock-h) + 28px + env(safe-area-inset-bottom)) !important;
+    padding-bottom: calc(var(--dock-h) + 76px + env(safe-area-inset-bottom)) !important;
   }
 }
 
@@ -4940,7 +4954,7 @@ html:not(.is-logged-in) body.apk-is-auth #apk-companion-pet,
     margin-left: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
-    padding-bottom: calc(var(--dock-h) + 40px + env(safe-area-inset-bottom)) !important;
+    padding-bottom: calc(var(--dock-h) + 84px + env(safe-area-inset-bottom)) !important;
   }
 }
 
@@ -5050,9 +5064,9 @@ html:not(.is-logged-in) body.apk-is-auth #apk-companion-pet,
     width: calc(100% - 96px) !important;
     max-width: calc(100% - 96px) !important;
     padding-left: 24px !important;
-    padding-right: 32px !important;
+    padding-right: 76px !important;
     padding-top: 24px !important;
-    padding-bottom: 36px !important;
+    padding-bottom: 64px !important;
     box-sizing: border-box !important;
     overflow-x: hidden !important;
   }
@@ -5702,19 +5716,19 @@ body:not(.apk-is-auth) #apk-auth-botanical {
   }
 }
 
-/* ── Smooth Staggered Card Arrangement Animation ── */
+/* ── Smooth Staggered Card Entrance (Subtle Opacity + 6px Lift, Zero Overshoot Jitter) ── */
 .apk-card-arrange {
-  animation: apkCardArrange 0.44s cubic-bezier(0.22, 1.15, 0.36, 1) calc(var(--card-i, 0) * 32ms) both;
+  animation: apkCardArrange 0.28s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--card-i, 0) * 18ms) both;
 }
 
 @keyframes apkCardArrange {
   from {
     opacity: 0;
-    transform: translateY(15px) scale(0.97);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
@@ -6170,26 +6184,52 @@ body:not(.apk-is-auth) #apk-auth-botanical {
     display: inline-flex !important;
   }
 
-  /* Universal Header Alignment: Perfectly align greeting/title on Home page where hamburger sits */
+  /* Universal Header Alignment: Symmetric 56px gutters keep greeting centered and 100% clear of hamburger */
   #apk-home-hero {
-    padding-left: 48px !important;
-    min-height: 32px !important;
+    padding: 0 56px !important;
+    min-height: 36px !important;
     display: flex !important;
     align-items: center !important;
-    margin: 0 0 10px 0 !important;
+    justify-content: center !important;
+    margin: 14px auto 12px auto !important;
+    box-sizing: border-box !important;
   }
 
-  /* Notes & Tests & Videos Headers: Clean 48px left clearance to prevent option button overlap */
+  /* Notes & Tests & Videos Headers: Symmetric 48px left/right gutters prevent option/search overlap */
   .notes-hero-header,
-  .apk-page-topbar,
-  .notes-hero-bar {
-    padding-left: 48px !important;
-    min-height: 34px !important;
-    margin-top: 0 !important;
+  .apk-page-topbar {
+    padding: 0 !important;
+    min-height: 36px !important;
+    margin-top: 14px !important;
     margin-bottom: 12px !important;
     display: flex !important;
     align-items: center !important;
     box-sizing: border-box !important;
+  }
+
+  .notes-hero-bar {
+    padding: 0 46px !important;
+    min-height: 36px !important;
+    margin: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    position: relative !important;
+    box-sizing: border-box !important;
+  }
+
+  .notes-hero-bar .apk-search-toggle-btn {
+    position: absolute !important;
+    right: 0 !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    margin-left: 0 !important;
+  }
+
+  .notes-hero-bar .notes-hero-title {
+    text-align: center !important;
+    font-size: 1.32rem !important;
+    line-height: 36px !important;
   }
 }
 
@@ -6200,11 +6240,43 @@ body:not(.apk-is-auth) #apk-auth-botanical {
     display: none !important;
   }
 
-  .notes-hero-header,
-  .apk-page-topbar,
-  .notes-hero-bar {
-    padding-left: 48px !important;
+  #apk-home-hero {
+    padding: 0 56px !important;
+    min-height: 36px !important;
+    margin: 14px auto 12px auto !important;
     box-sizing: border-box !important;
+  }
+
+  .notes-hero-header,
+  .apk-page-topbar {
+    padding: 0 !important;
+    min-height: 36px !important;
+    margin-top: 14px !important;
+    margin-bottom: 12px !important;
+    box-sizing: border-box !important;
+  }
+
+  .notes-hero-bar {
+    padding: 0 46px !important;
+    min-height: 36px !important;
+    margin: 0 !important;
+    justify-content: center !important;
+    position: relative !important;
+    box-sizing: border-box !important;
+  }
+
+  .notes-hero-bar .apk-search-toggle-btn {
+    position: absolute !important;
+    right: 0 !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    margin-left: 0 !important;
+  }
+
+  .notes-hero-bar .notes-hero-title {
+    text-align: center !important;
+    font-size: 1.32rem !important;
+    line-height: 36px !important;
   }
 
   body > .apk-hamburger-btn,
@@ -6870,16 +6942,17 @@ main#app,
   color: var(--text-secondary);
   font-weight: 600;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  gap: 5px;
+  line-height: 1.3;
+  min-width: 0;
 }
 
 .resume-card-time {
   color: var(--accent);
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .resume-card-progress-track {
@@ -7321,23 +7394,28 @@ main#app,
 
 @media (max-width: 580px) {
   .saved-mode-tabs {
-    justify-content: flex-start !important;
-    padding: 4px 6px !important;
-    gap: 6px !important;
+    justify-content: space-between !important;
+    padding: 4px !important;
+    gap: 4px !important;
+    overflow: hidden !important;
   }
   .saved-mode-tab {
-    flex: 1 0 auto !important;
-    width: auto !important;
-    min-width: auto !important;
-    padding: 0 12px !important;
-    font-size: 11.5px !important;
+    flex: 1 1 0 !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    padding: 0 6px !important;
+    font-size: 11px !important;
     height: 36px !important;
-    gap: 5px !important;
+    gap: 4px !important;
   }
   .saved-mode-tab svg {
-    width: 14px !important;
-    height: 14px !important;
+    width: 13px !important;
+    height: 13px !important;
     flex-shrink: 0 !important;
+  }
+  .saved-mode-badge {
+    font-size: 10px !important;
+    padding: 1px 5px !important;
   }
 }
 
@@ -7549,6 +7627,17 @@ main#app,
 
 .notes-hero-bar.search-active .apk-search-toggle-btn {
   display: none !important;
+}
+
+@media (max-width: 879px), (orientation: portrait) {
+  .notes-hero-bar.search-active {
+    padding-left: 48px !important;
+    padding-right: 0 !important;
+    justify-content: flex-start !important;
+  }
+  .notes-hero-bar.search-active .notes-hero-title {
+    display: none !important;
+  }
 }
 
 .notes-search-close-btn {

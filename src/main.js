@@ -1,6 +1,7 @@
 import './apk/apk-shell.js';
 import { IS_HINGLISH_APK, persistApkSession, clearApkSession } from './config/appMode.js';
 import { fetchFreshVdoCipherOtp, hydrateAndroidAuthSession } from './utils/batch104Sync.js';
+import { setAuthenticatedSession, clearAllAuthSession, enterGuestAccess, isGuestSession, getRealAccessToken } from './utils/authSession.js';
 import {
   getWatchHistory,
   getRecentlyWatchedLectures,
@@ -4368,10 +4369,10 @@ function createClassCard(c, isCurrentlyLive) {
   let buttonsHtml = '';
   if (activeTab === 'recordings') {
     const recordingId = c.recordingId || c.recordings?.[0]?.id || c.vdoCipherId || '';
-    if (recordingId) {
+    if (recordingId || c.id) {
       buttonsHtml = `
         <div style="margin-top: 0.85rem; width: 100%;">
-          <button class="btn btn-primary" onclick="showCustomAlert('Recording is available on the NNL ONE app. Recording ID: ${recordingId}', 'Watch Recording')" style="width: 100%;">
+          <button class="btn btn-primary" onclick="window.location.href='/all-videos.html?autoPlay=${encodeURIComponent(c.id || recordingId)}'" style="width: 100%;">
             <span>Watch Recording</span>
           </button>
         </div>
@@ -5125,11 +5126,7 @@ function clearOtpBoxes() {
 initOtpBoxes();
 
 export function enterGuestMode() {
-  localStorage.setItem('nnl_guest_mode', 'true');
-  localStorage.setItem('nnl_access_token', 'GUEST_OPEN_ACCESS');
-  localStorage.setItem('token', 'GUEST_OPEN_ACCESS');
-  localStorage.setItem('nnl_phone', 'Guest Student');
-  sessionStorage.removeItem('nnl_explicit_logout');
+  enterGuestAccess();
   checkLoginState();
 }
 
@@ -5269,10 +5266,7 @@ otpForm.addEventListener('submit', async (e) => {
     }
 
     // Store session
-    localStorage.setItem('nnl_access_token', token);
-    if (refreshToken) localStorage.setItem('nnl_refresh_token', refreshToken);
-    localStorage.setItem('nnl_phone', phone);
-    sessionStorage.removeItem('nnl_explicit_logout');
+    setAuthenticatedSession({ accessToken: token, refreshToken, phone });
     persistApkSession();
 
     // Hold revolving laser animation on OTP boxes for a full 3 seconds before granting entry
@@ -6629,9 +6623,13 @@ async function fetchSubjectMaterials(batchId, subjectId, accordionEl) {
               const stData = await stRes.json();
               const subtopics = stData.data || stData.results || [];
               subtopics.forEach(st => {
-                const v = st.videos || st.video;
-                if (v && typeof v === 'object') {
-                  videos.push(v);
+                const rawV = st.videos || st.video;
+                if (Array.isArray(rawV)) {
+                  rawV.forEach(item => { if (item && typeof item === 'object') videos.push(item); });
+                } else if (rawV && typeof rawV === 'object') {
+                  videos.push(rawV);
+                } else if (st && (st.video_cipher_id || st.video_url || st.vdo_cipher_id)) {
+                  videos.push(st);
                 }
               });
             }

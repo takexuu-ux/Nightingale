@@ -3,6 +3,7 @@ import './apk/apk-shell.js';
 import { getSubjectIllustration } from './data/subjectIllustrations.js';
 import { PRACTICE_TEST_SERIES, QBANK_SUBJECTS, TESTS_CATALOG_TOTALS } from './data/allTestsCatalog.js';
 import { getBatchBaselineState, syncBatchLive, getBatchIdFromName, fetchWithAutoAuth, hydrateAndroidAuthSession } from './utils/batch104Sync.js';
+import { clearAllAuthSession } from './utils/authSession.js';
 import { IS_HINGLISH_APK, getPdfPreviewSrc } from './config/appMode.js';
 import { getClinicalFallbackQuestions } from './data/clinicalQuestionsBank.js';
 
@@ -207,10 +208,7 @@ function initHeaderAndDropdown() {
   const logoutBtn = document.getElementById('logout-btn');
   if (logoutBtn) {
     logoutBtn.addEventListener('click', () => {
-      sessionStorage.setItem('nnl_explicit_logout', 'true');
-      localStorage.removeItem('nnl_access_token');
-      localStorage.removeItem('nnl_refresh_token');
-      try { window.AndroidAuthBridge?.clearSession?.(); } catch {}
+      clearAllAuthSession({ markExplicitLogout: true });
       window.location.replace('/');
     });
   }

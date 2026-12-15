@@ -430,9 +430,15 @@ function initHeaderAndSettings() {
   if (avatarEl) avatarEl.textContent = phone.slice(0, 1).toUpperCase();
 
   document.getElementById('logout-btn')?.addEventListener('click', () => {
-    sessionStorage.setItem('nnl_explicit_logout', 'true');
-    localStorage.removeItem('nnl_access_token');
-    localStorage.removeItem('nnl_refresh_token');
+    try {
+      sessionStorage.setItem('nnl_explicit_logout', 'true');
+      localStorage.removeItem('nnl_access_token');
+      localStorage.removeItem('nnl_refresh_token');
+      localStorage.removeItem('token');
+      localStorage.removeItem('nnl_auth_token');
+      localStorage.removeItem('nnl_guest_mode');
+      document.documentElement.classList.remove('is-logged-in');
+    } catch {}
     try { window.AndroidAuthBridge?.clearSession?.(); } catch {}
     window.location.replace('/');
   });

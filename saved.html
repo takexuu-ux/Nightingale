@@ -85,16 +85,14 @@
       }
       @keyframes iosPageGlideIn {
         from {
-          opacity: 0;
-          transform: translate3d(0, 10px, 0);
+          opacity: 0.92;
         }
         to {
           opacity: 1;
-          transform: translate3d(0, 0, 0);
         }
       }
-      main, #catalog-view, #notes-catalog-view, #tests-catalog-view, .main-container {
-        animation: iosPageGlideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+      main#app {
+        animation: iosPageGlideIn 0.18s ease-out both;
       }
       button, a, .nav-tab {
         -webkit-tap-highlight-color: transparent !important;
@@ -113,11 +111,13 @@
             document.documentElement.classList.add('is-native-android-apk');
           }
           var isGuest = localStorage.getItem('nnl_guest_mode') === 'true' || localStorage.getItem('nnl_access_token') === 'GUEST_OPEN_ACCESS';
-          var token = localStorage.getItem('token') || localStorage.getItem('nnl_access_token') || localStorage.getItem('nnl_auth_token') || (isGuest ? 'GUEST_OPEN_ACCESS' : null);
+          var token = localStorage.getItem('nnl_access_token') || localStorage.getItem('nnl_auth_token') || localStorage.getItem('token') || (isGuest ? 'GUEST_OPEN_ACCESS' : null);
+          if (token === 'GUEST_DEMO_TOKEN') token = isGuest ? 'GUEST_OPEN_ACCESS' : null;
           if (token || isGuest) {
             document.documentElement.classList.add('is-logged-in');
             var s = document.createElement('style');
-            s.textContent = '#app-preloader{display:none!important;} #apk-hamburger-btn{display:inline-flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;}';
+            s.id = 'nnl-logged-in-pre-paint';
+            s.textContent = '#app-preloader{display:none!important;} html.is-logged-in body:not(.apk-is-auth) #apk-hamburger-btn{display:inline-flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;}';
             document.head.appendChild(s);
           }
         } catch(e) {}
@@ -212,7 +212,7 @@
           </button>
           <button type="button" id="saved-tab-tests" class="saved-mode-tab" data-target="tests">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-            <span>Question Banks</span>
+            <span>QBanks</span>
             <span id="count-tests" class="saved-mode-badge">0</span>
           </button>
         </div>

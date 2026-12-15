@@ -85,16 +85,14 @@
       }
       @keyframes iosPageGlideIn {
         from {
-          opacity: 0;
-          transform: translate3d(0, 10px, 0);
+          opacity: 0.92;
         }
         to {
           opacity: 1;
-          transform: translate3d(0, 0, 0);
         }
       }
-      main, #catalog-view, #notes-catalog-view, #tests-catalog-view, .main-container {
-        animation: iosPageGlideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+      main#app {
+        animation: iosPageGlideIn 0.18s ease-out both;
       }
       button, a, .nav-tab {
         -webkit-tap-highlight-color: transparent !important;
@@ -112,12 +110,18 @@
           if (window.AndroidBridge || window.__NNL_ANDROID_APK__ || (navigator.userAgent && /NightingaleAndroid/i.test(navigator.userAgent))) {
             document.documentElement.classList.add('is-native-android-apk');
           }
-          var token = localStorage.getItem('token') || localStorage.getItem('nnl_access_token') || localStorage.getItem('nnl_auth_token');
-          if (token) {
+          var token = localStorage.getItem('nnl_access_token') || localStorage.getItem('nnl_auth_token') || localStorage.getItem('token');
+          if (token === 'GUEST_DEMO_TOKEN') {
+            localStorage.removeItem('token');
+            localStorage.removeItem('nnl_access_token');
+            token = null;
+          }
+          var isGuest = localStorage.getItem('nnl_guest_mode') === 'true' || token === 'GUEST_OPEN_ACCESS';
+          if (token || isGuest) {
             document.documentElement.classList.add('is-logged-in');
             var s = document.createElement('style');
             s.id = 'nnl-logged-in-pre-paint';
-            s.textContent = '#app-preloader{display:none!important;} #auth-screen,#auth-screen-container,.auth-hero-wrapper{display:none!important;} #apk-hamburger-btn{display:inline-flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;}';
+            s.textContent = '#app-preloader{display:none!important;} #auth-screen,#auth-screen-container,.auth-hero-wrapper{display:none!important;} html.is-logged-in body:not(.apk-is-auth) #apk-hamburger-btn{display:inline-flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;}';
             document.head.appendChild(s);
           }
         } catch(e) {}
@@ -441,8 +445,20 @@
                 var sec = document.getElementById('continue-watching-section');
                 var grid = document.getElementById('continue-watching-grid');
                 if (!sec || !grid) return;
+                var fmtSec = function(sec) {
+                  var total = Math.max(0, Math.floor(Number(sec) || 0));
+                  var m = Math.floor(total / 60);
+                  var s = total % 60;
+                  var h = Math.floor(m / 60);
+                  if (h > 0) return h + ':' + String(m % 60).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+                  return m + ':' + String(s).padStart(2, '0');
+                };
+                var curSec = Number(target.currentTime || 0);
+                var durSec = Number(target.duration || 0);
                 var dp = Math.min(99, Math.max(1, Math.round(target.percent || 1)));
-                var timeLbl = target.currentTime > 5 ? curF + ' (' + dp + '%)' : dp + '% Watched';
+                var curF = fmtSec(curSec);
+                var durF = durSec > 0 ? fmtSec(durSec) : '';
+                var timeLbl = curSec > 5 ? (durF ? curF + ' / ' + durF + ' (' + dp + '%)' : curF + ' (' + dp + '%)') : dp + '% Watched';
                 grid.innerHTML = '<div class="continue-watching-card minimal-resume-card" data-rec-id="' + target.recId + '" data-pct="' + dp + '" role="button" tabindex="0">' +
                   '<div class="resume-card-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div>' +
                   '<div class="resume-card-body">' +
@@ -510,7 +526,13 @@
                   pill.innerHTML = '<span class="apk-date-pill-dot"></span><span class="apk-date-pill-day">' + days[d.getDay()] + '</span><span class="apk-date-pill-num">' + d.getDate() + '</span>';
                   bar.appendChild(pill);
                   if (isToday) {
-                    (function(p){ setTimeout(function(){ p.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 50); })(pill);
+                    (function(p, b){
+                      requestAnimationFrame(function(){
+                        if (b && p) {
+                          b.scrollLeft = Math.max(0, p.offsetLeft - (b.clientWidth / 2) + (p.offsetWidth / 2));
+                        }
+                      });
+                    })(pill, bar);
                   }
                 }
               } catch (_) {}
@@ -541,7 +563,10 @@
         <script>
           (function(){
             try {
-              if (localStorage.getItem('nnl_access_token') || localStorage.getItem('nnl_guest_mode') === 'true') {
+              var isGuestNow = localStorage.getItem('nnl_guest_mode') === 'true';
+              var tokNow = localStorage.getItem('nnl_access_token') || localStorage.getItem('nnl_auth_token') || localStorage.getItem('token');
+              if (tokNow === 'GUEST_DEMO_TOKEN') tokNow = null;
+              if (tokNow || isGuestNow) {
                 document.body.classList.remove('apk-is-auth', 'on-login-screen');
                 document.body.classList.add('is-logged-in');
                 var d = document.getElementById('classroom-dashboard');

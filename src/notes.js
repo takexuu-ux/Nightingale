@@ -9,6 +9,7 @@ import { MEDICINE_SUBJECT, MEDICINE_MASTER_NOTES } from './data/medicineNotes.js
 import { ALL_MASTER_SUBJECTS, MASTER_NOTES_BY_SUBJECT } from './data/allSubjectsNotes.js';
 import { RED_SAPPHIRE_DATA } from './data/redSapphireSchedule.js';
 import { getBatchBaselineState, syncBatchLive, getBatchIdFromName, hydrateAndroidAuthSession } from './utils/batch104Sync.js';
+import { clearAllAuthSession } from './utils/authSession.js';
 import { IS_HINGLISH_APK, getPdfPreviewSrc } from './config/appMode.js';
 
 hydrateAndroidAuthSession();
@@ -274,10 +275,7 @@ function initUserHeader() {
 
   if (logoutBtn) {
     logoutBtn.addEventListener('click', () => {
-      sessionStorage.setItem('nnl_explicit_logout', 'true');
-      localStorage.removeItem('nnl_access_token');
-      localStorage.removeItem('nnl_refresh_token');
-      try { window.AndroidAuthBridge?.clearSession?.(); } catch {}
+      clearAllAuthSession({ markExplicitLogout: true });
       window.location.replace('/');
     });
   }
