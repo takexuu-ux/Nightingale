@@ -2911,6 +2911,7 @@ classroomIframe.addEventListener('load', onIframeLoad);
 
 // Request deduplication lock
 let activeDashboardFetchPromise = null;
+let lastRenderedDashboardSig = '';
 
 // Fetch and render classes
 async function loadDashboard(isSilent = false, isManualRefresh = false) {
@@ -3093,7 +3094,9 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
           return;
         }
         clearAlert();
-        if (!isGuest) handleLogout();
+        if (response.status === 401 && !isGuest && navigator.onLine !== false) {
+          handleLogout();
+        }
         return;
       }
 
@@ -3133,8 +3136,9 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
         }
       }
 
+      const nextSig = `${activeBatch}|${activeTab}|${JSON.stringify(freshClasses)}`;
       classesData = freshClasses;
-      
+
       // Save to persistent cache so future logins load in 0ms!
       try {
         localStorage.setItem(cacheKey, JSON.stringify(freshClasses));
@@ -3145,8 +3149,11 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
         return;
       }
 
-      renderBatchSelector();
-      renderClasses(classesData);
+      if (!isSilent || !classesFetched || nextSig !== lastRenderedDashboardSig) {
+        lastRenderedDashboardSig = nextSig;
+        renderBatchSelector();
+        renderClasses(classesData);
+      }
       clearAlert();
 
     } catch (error) {
@@ -3512,7 +3519,7 @@ function renderHomeDateCalendar(poolClasses, isLoading = false) {
     pickerBar.appendChild(pill);
   });
 
-  const chosenTarget = todayTarget || initialActiveTarget;
+  const chosenTarget = initialActiveTarget || todayTarget;
   if (chosenTarget) {
     selectDate(chosenTarget.date, chosenTarget.pill);
     setTimeout(() => {
@@ -6368,14 +6375,15 @@ function fallbackDirectPlayback(recording) {
   }
 }
 
-// Auto-refresh live classes every 30 seconds (only if tab is in focus)
+// Auto-refresh live classes every 45 seconds ONLY when logged in with real account and idle on Home
 setInterval(() => {
   if (document.hidden) return;
-  const token = localStorage.getItem('nnl_access_token');
-  if (token) {
+  if (activeTab !== 'live') return;
+  if (document.querySelector('.recording-viewer:not(.hide), .classroom-viewer:not(.hide), #apk-side-panel:not(.hide)')) return;
+  if (getRealAccessToken()) {
     loadDashboard(true);
   }
-}, 30000);
+}, 45000);
 
 /* ─────────────────────────────────────────────────────────────────────
    SUBJECT LIBRARY & QUIZ PLAYER REDESIGN

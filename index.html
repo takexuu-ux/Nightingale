@@ -587,11 +587,17 @@
                     ev.stopPropagation();
                     if (typeof window.__nnlDirectResume === 'function') {
                       window.__nnlDirectResume(target.recId);
-                    } else if (window.AndroidVideoBridge && typeof window.AndroidVideoBridge.playVideoWithAuth === 'function') {
-                      var tk = localStorage.getItem('nnl_access_token') || '';
-                      window.AndroidVideoBridge.playVideoWithAuth('', '', target.title || 'Recorded Lecture', target.instructor || 'NNL Faculty', String(target.recId), tk, true, '', '', Number(target.currentTime || 0));
                     } else {
-                      window.location.href = 'all-videos.html?autoPlay=' + encodeURIComponent(target.recId) + '&seek=' + (target.currentTime || 0);
+                      var gm = localStorage.getItem('nnl_guest_mode') === 'true';
+                      var rawTk = localStorage.getItem('nnl_access_token') || '';
+                      var tk = (!gm && rawTk && rawTk !== 'GUEST_OPEN_ACCESS' && rawTk !== 'GUEST_DEMO_TOKEN') ? rawTk : '';
+                      if (!tk) {
+                        window.location.href = '/index.html?login=1';
+                      } else if (window.AndroidVideoBridge && typeof window.AndroidVideoBridge.playVideoWithAuth === 'function') {
+                        window.AndroidVideoBridge.playVideoWithAuth('', '', target.title || 'Recorded Lecture', target.instructor || 'NNL Faculty', String(target.recId), tk, true, '', '', Number(target.currentTime || 0));
+                      } else {
+                        window.location.href = 'all-videos.html?autoPlay=' + encodeURIComponent(target.recId) + '&seek=' + (target.currentTime || 0);
+                      }
                     }
                   });
                 }

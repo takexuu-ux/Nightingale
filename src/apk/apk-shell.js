@@ -349,7 +349,7 @@ function buildSidePanel() {
       <div class="apk-side-card apk-ota-update-card" style="padding:10px 14px; margin-bottom:8px;">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
           <div class="apk-side-section-title" style="margin:0;font-size:12.5px;">App Updates</div>
-          <span id="apk-side-ver-tag" class="apk-ota-badge" style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(124,58,237,0.18);color:var(--accent);border:1px solid rgba(167,139,250,0.3);">v1.0.51</span>
+          <span id="apk-side-ver-tag" class="apk-ota-badge" style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(124,58,237,0.18);color:var(--accent);border:1px solid rgba(167,139,250,0.3);">v1.0.52</span>
         </div>
         <div style="display:flex;flex-direction:column;width:100%;gap:6px;">
           <button type="button" id="apk-side-check-update-btn" class="apk-theme-btn" style="width:100%;justify-content:center;height:34px;font-size:12px;font-weight:700;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);color:var(--text-primary);border-radius:9px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:0 12px;transition:all 0.2s ease;">
@@ -1537,7 +1537,11 @@ function animateVisibleCards(root) {
 }
 
 function attachPullToRefresh() {
-  if (document.getElementById('apk-ptr-disc')) return;
+  const refBtn = document.getElementById('refetch-btn') ||
+    document.getElementById('videos-refetch-btn') ||
+    document.getElementById('notes-refetch-btn') ||
+    document.getElementById('tests-refetch-btn');
+  if (!refBtn || document.getElementById('apk-ptr-disc')) return;
 
   const disc = document.createElement('div');
   disc.id = 'apk-ptr-disc';
@@ -1550,6 +1554,7 @@ function attachPullToRefresh() {
   `;
   document.body.appendChild(disc);
 
+  let startX = 0;
   let startY = 0;
   let pulling = false;
   let refreshing = false;
@@ -1567,8 +1572,10 @@ function attachPullToRefresh() {
   );
 
   window.addEventListener('touchstart', (e) => {
-    if (refreshing || e.touches.length !== 1 || isModalActive() || e.target.closest('#apk-companion-pet')) return;
-    if (getScrollTop() <= 4) {
+    if (refreshing || e.touches.length !== 1 || isModalActive()) return;
+    if (e.target.closest('#apk-companion-pet, #apk-date-picker-wrap, #apk-date-picker-bar, input, textarea, select')) return;
+    if (getScrollTop() <= 1) {
+      startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
       pulling = true;
       pullDist = 0;
@@ -1577,23 +1584,25 @@ function attachPullToRefresh() {
 
   window.addEventListener('touchmove', (e) => {
     if (!pulling || refreshing) return;
+    const dx = Math.abs(e.touches[0].clientX - startX);
     const dy = e.touches[0].clientY - startY;
-    if (dy <= 6 || getScrollTop() > 4) {
+    if (dy <= 16 || dy < dx * 1.8 || getScrollTop() > 1) {
       if (pullDist > 0) {
         pullDist = 0;
         disc.classList.remove('visible', 'ready');
         disc.style.transform = '';
       }
+      if (dx > dy && dx > 12) pulling = false;
       return;
     }
-    pullDist = Math.min(85, (dy - 6) * 0.45);
-    if (pullDist > 10) {
+    pullDist = Math.min(90, (dy - 16) * 0.42);
+    if (pullDist > 14) {
       disc.classList.add('visible');
-      const ready = pullDist >= 48;
+      const ready = pullDist >= 64;
       disc.classList.toggle('ready', ready);
       const arc = disc.querySelector('.apk-ptr-arc');
       if (arc) {
-        const offset = Math.max(8, 56 - (pullDist / 48) * 44);
+        const offset = Math.max(8, 56 - (pullDist / 64) * 44);
         arc.style.strokeDashoffset = offset;
       }
       disc.style.transform = `translate3d(-50%, ${Math.round(pullDist)}px, 0) rotate(${Math.round(pullDist * 4)}deg)`;
@@ -1603,20 +1612,11 @@ function attachPullToRefresh() {
   const endPull = () => {
     if (!pulling) return;
     pulling = false;
-    if (pullDist >= 48 && !refreshing) {
+    if (pullDist >= 64 && !refreshing) {
       refreshing = true;
       disc.classList.add('visible', 'ready', 'spinning');
       disc.style.transform = `translate3d(-50%, 34px, 0)`;
-
-      const refBtn = document.getElementById('refetch-btn') ||
-        document.getElementById('videos-refetch-btn') ||
-        document.getElementById('notes-refetch-btn') ||
-        document.getElementById('tests-refetch-btn');
-      if (refBtn) {
-        refBtn.click();
-      } else {
-        window.location.reload();
-      }
+      try { refBtn.click(); } catch {}
       setTimeout(() => {
         refreshing = false;
         pullDist = 0;
