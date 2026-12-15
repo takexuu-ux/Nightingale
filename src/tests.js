@@ -7,6 +7,7 @@ import { clearAllAuthSession } from './utils/authSession.js';
 import { IS_HINGLISH_APK, getPdfPreviewSrc } from './config/appMode.js';
 import { getClinicalFallbackQuestions } from './data/clinicalQuestionsBank.js';
 import { render172TestsSection } from './modules/tests172Module.js';
+import { resolveActivePlanId } from './services/nnl172Service.js';
 
 hydrateAndroidAuthSession();
 
@@ -363,9 +364,11 @@ function switchSection(mode) {
 function renderCatalogGrid() {
   if (!testsGrid) return;
   if (['daily_quiz', 'daily_round', 'super_tests', 'create_test'].includes(currentSection)) {
-    render172TestsSection(currentSection, testsGrid, {
-      planId: 40,
-      onLaunchTest: (cfg) => loadAndStartTest(cfg)
+    resolveActivePlanId().then(planId => {
+      render172TestsSection(currentSection, testsGrid, {
+        planId,
+        onLaunchTest: (cfg) => loadAndStartTest(cfg)
+      });
     });
     return;
   }

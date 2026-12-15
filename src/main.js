@@ -3899,7 +3899,7 @@ async function resumeLecture(recId, btnEl) {
         resolvedInstructor,
         String(recId),
         tk,
-        true,
+        Boolean(item?.isBatch103),
         resolvedPdfUrl,
         resolvedPdfTitle,
         seekSec,
@@ -6321,6 +6321,17 @@ function openRecordingPlayer(recording) {
 
   const cipherId = recording.video_cipher_id || recording.vdo_cipher_id || recording.vdoCipherId || recording.cipher_id;
   const recId = recording.id;
+  const isBatchFlag = Boolean(recording.isBatch103);
+
+  if ((cipherId || recId) && !getRealAccessToken() && !recording.videoUrl && !recording.video_url) {
+    viewer.classList.add('hide');
+    if (typeof window.__nnlPromptSignIn === 'function') {
+      window.__nnlPromptSignIn('Sign In to Watch Video', 'Log in with your mobile number to stream this video lecture.');
+    } else {
+      window.__nnlGoToMobileLogin?.();
+    }
+    return;
+  }
 
   if (cipherId || recId) {
     if (videoEl) {
@@ -6337,8 +6348,8 @@ function openRecordingPlayer(recording) {
     loader.innerHTML = '<div class="spinner"></div><p style="margin-top: 0.75rem; font-family: var(--font-sans, -apple-system, sans-serif); font-size: 0.85rem; color: var(--text-secondary); font-weight: 500;">Loading lecture...</p>';
     bodyEl.appendChild(loader);
     
-    fetchFreshVdoCipherOtp(recId, { isBatch103: true })
-      .catch(() => fetchFreshVdoCipherOtp(recId, { isBatch103: false }))
+    fetchFreshVdoCipherOtp(recId, { isBatch103: isBatchFlag })
+      .catch(() => fetchFreshVdoCipherOtp(recId, { isBatch103: !isBatchFlag }))
       .then(data => {
         if (loader) loader.remove();
         if (data && data.otp && data.playbackInfo) {
@@ -6361,7 +6372,7 @@ function openRecordingPlayer(recording) {
               recording.instructor || 'NNL Faculty',
               String(recId || ''),
               tk,
-              true
+              isBatchFlag
             );
             return;
           }
@@ -6388,6 +6399,23 @@ function openRecordingPlayer(recording) {
           iframe.setAttribute('mozallowfullscreen', 'true');
           iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
           bodyEl.appendChild(iframe);
+
+          const onIframeMsg = (ev) => {
+            try {
+              const payload = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
+              const code = Number(payload?.error?.code || payload?.code || 0);
+              const msg = String(payload?.error?.message || payload?.message || '');
+              if (code === 2127 || code === 2031 || msg.toLowerCase().includes('mobile app')) {
+                window.removeEventListener('message', onIframeMsg);
+                iframe.remove();
+                if (noUrlEl) {
+                  noUrlEl.innerHTML = `<p style="font-weight:700;color:var(--text-primary);margin:0 0 6px;">NNL ONE App Required (${code || 2127})</p><p style="font-size:12.5px;color:var(--text-secondary);margin:0;">NNL locks this batch video to the official Play Store NNL ONE app. Syllabus videos under Videos, Notes &amp; Tests still work directly here.</p>`;
+                  noUrlEl.classList.remove('hide');
+                }
+              }
+            } catch {}
+          };
+          window.addEventListener('message', onIframeMsg);
         } else {
           fallbackDirectPlayback(recording);
         }

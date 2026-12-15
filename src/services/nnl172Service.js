@@ -3,19 +3,22 @@ import { fetchWithAutoAuth, hydrateAndroidAuthSession } from '../utils/batch104S
 import { getRealAccessToken } from '../utils/authSession.js';
 
 const API_PREFIX = '/api';
+const PLAN_CACHE_KEY = 'nnl_active_plan_id_v1';
+let cachedPlanId = null;
 
 export function extractArray(json) {
   if (!json) return [];
   if (Array.isArray(json)) return json;
   if (Array.isArray(json.data)) return json.data;
   if (Array.isArray(json.results)) return json.results;
-  if (Array.isArray(json.data?.results)) return json.data.results;
-  if (Array.isArray(json.data?.items)) return json.data.items;
-  if (Array.isArray(json.data?.data)) return json.data.data;
-  if (Array.isArray(json.data?.tests)) return json.data.tests;
-  if (Array.isArray(json.data?.subjects)) return json.data.subjects;
-  if (Array.isArray(json.tests)) return json.tests;
-  if (Array.isArray(json.subjects)) return json.subjects;
+  const nestedKeys = [
+    'results', 'items', 'data', 'tests', 'subjects', 'topics', 'subtopics',
+    'bundles', 'flashcards', 'tips', 'tutors', 'jobs', 'updates', 'questions', 'records'
+  ];
+  for (const k of nestedKeys) {
+    if (Array.isArray(json[k])) return json[k];
+    if (json.data && Array.isArray(json.data[k])) return json.data[k];
+  }
   return [];
 }
 
@@ -42,24 +45,24 @@ export async function nnlGet(path, params = {}, { allowPublic = true } = {}) {
     } else if (allowPublic) {
       res = await fetch(url, { method: 'GET', headers: { Accept: 'application/json' } });
     } else {
-      return { ok: false, authRequired: true, data: null };
+      return { ok: false, authRequired: true, data: null, items: [] };
     }
-    if (!res) return { ok: false, data: null };
+    if (!res) return { ok: false, authRequired: !token, data: null, items: [] };
     if (res.status === 401 || res.status === 403) {
-      return { ok: false, authRequired: true, status: res.status, data: null };
+      return { ok: false, authRequired: true, status: res.status, data: null, items: [] };
     }
-    if (!res.ok) return { ok: false, status: res.status, data: null };
+    if (!res.ok) return { ok: false, status: res.status, data: null, items: [] };
     const json = await res.json().catch(() => null);
     return { ok: true, data: json, items: extractArray(json) };
   } catch (err) {
-    return { ok: false, error: err?.message || 'Network error', data: null };
+    return { ok: false, error: err?.message || 'Network error', data: null, items: [] };
   }
 }
 
 export async function nnlRequest(method, path, body = null) {
   hydrateAndroidAuthSession();
   const token = getRealAccessToken();
-  if (!token) return { ok: false, authRequired: true, data: null };
+  if (!token) return { ok: false, authRequired: true, data: null, items: [] };
   const url = buildUrl(path);
   try {
     const opts = {
@@ -70,15 +73,60 @@ export async function nnlRequest(method, path, body = null) {
       opts.body = JSON.stringify(body);
     }
     const res = await fetchWithAutoAuth(url, opts);
-    if (!res) return { ok: false, data: null };
+    if (!res) return { ok: false, data: null, items: [] };
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, authRequired: true, status: res.status, data: null, items: [] };
+    }
     const json = await res.json().catch(() => null);
     if (!res.ok) {
-      return { ok: false, status: res.status, data: json, error: json?.message || json?.detail || json?.error?.message || `HTTP ${res.status}` };
+      return {
+        ok: false,
+        status: res.status,
+        data: json,
+        items: [],
+        error: json?.message || json?.detail || json?.error?.message || `HTTP ${res.status}`
+      };
     }
     return { ok: true, data: json, items: extractArray(json) };
   } catch (err) {
-    return { ok: false, error: err?.message || 'Request failed', data: null };
+    return { ok: false, error: err?.message || 'Request failed', data: null, items: [] };
   }
+}
+
+export async function resolveActivePlanId() {
+  if (cachedPlanId) return cachedPlanId;
+  try {
+    const stored = Number(localStorage.getItem(PLAN_CACHE_KEY) || 0);
+    if (stored > 0) cachedPlanId = stored;
+  } catch {}
+  if (getRealAccessToken()) {
+    try {
+      const r = await nnlGet('payment/plans/my_plans/', {}, { allowPublic: false });
+      const plans = r.items || [];
+      if (plans.length) {
+        const rsPlan = plans.find(p => String(p.title || p.name || '').toLowerCase().includes('red sapphire')) || plans[0];
+        const pid = Number(rsPlan?.id || rsPlan?.plan_id || 0);
+        if (pid > 0) {
+          cachedPlanId = pid;
+          try { localStorage.setItem(PLAN_CACHE_KEY, String(pid)); } catch {}
+          return pid;
+        }
+      }
+    } catch {}
+  }
+  return cachedPlanId || 77;
+}
+
+async function nnlGetWithPlanFallback(path, extraParams = {}, planKey = 'plan') {
+  const pid = extraParams[planKey] || await resolveActivePlanId();
+  const r1 = await nnlGet(path, { ...extraParams, [planKey]: pid });
+  if (r1.authRequired || (r1.ok && r1.items.length > 0)) return r1;
+  // Retry once without plan filter in case NNL endpoint returns global items without plan
+  const cleanParams = { ...extraParams };
+  delete cleanParams[planKey];
+  const r2 = await nnlGet(path, cleanParams);
+  if (r2.ok && (r2.items.length > 0 || !r1.ok)) return r2;
+  return r1.ok ? r1 : r2;
 }
 
 // ─── Videos Importance & Chapters ─────────────────────────────────────────
@@ -143,23 +191,25 @@ export async function toggleBookmarkItem(kind, itemId, add = true) {
 }
 
 // ─── Daily Quiz, Daily Round, Daily Poll, Super Tests & Create Test ───────
-export async function fetchDailyQuizBundle(planId = 40) {
+export async function fetchDailyQuizBundle(planId) {
+  const pid = planId || await resolveActivePlanId();
   const today = new Date().toISOString().slice(0, 10);
   const [todayRes, statsRes, subjectsRes, testsRes, streakRes] = await Promise.all([
     nnlGet('cms/test/daily_quiz', { date: today }),
-    nnlGet('cms/test/daily_quiz/stats', { plan: planId }),
-    nnlGet('cms/test/daily_quiz/subjects', { plan: planId }),
-    nnlGet('cms/test/daily_quiz/tests', { plan: planId }),
+    nnlGet('cms/test/daily_quiz/stats', { plan: pid }),
+    nnlGetWithPlanFallback('cms/test/daily_quiz/subjects', { plan: pid }),
+    nnlGetWithPlanFallback('cms/test/daily_quiz/tests', { plan: pid }),
     nnlGet('cms/test/my_space/daily_quiz_streak')
   ]);
   return { todayRes, statsRes, subjectsRes, testsRes, streakRes };
 }
 
-export async function fetchDailyRoundBundle(planId = 40) {
+export async function fetchDailyRoundBundle(planId) {
+  const pid = planId || await resolveActivePlanId();
   const [statsRes, subjectsRes, testsRes, streakRes] = await Promise.all([
-    nnlGet('cms/test/daily_round/stats', { plan: planId }),
-    nnlGet('cms/test/daily_round/subjects', { plan: planId }),
-    nnlGet('cms/test/daily_round/tests', { plan: planId }),
+    nnlGet('cms/test/daily_round/stats', { plan: pid }),
+    nnlGetWithPlanFallback('cms/test/daily_round/subjects', { plan: pid }),
+    nnlGetWithPlanFallback('cms/test/daily_round/tests', { plan: pid }),
     nnlGet('cms/test/daily_round_streak')
   ]);
   return { statsRes, subjectsRes, testsRes, streakRes };
@@ -173,13 +223,14 @@ export async function voteDailyPoll(pollId, optionId) {
   return nnlRequest('POST', `sarthi/fe/daily_poll/${pollId}/vote/`, { option_id: Number(optionId) });
 }
 
-export async function fetchSuperTestsBundle(planId = 40) {
+export async function fetchSuperTestsBundle(planId) {
+  const pid = planId || await resolveActivePlanId();
   const [super36Res, norcetRes, nationalRes, pypGrandRes, subAssRes] = await Promise.all([
-    nnlGet('cms/test/super_36/tests', { plan: planId }),
-    nnlGet('cms/test/norcet_pariksha/tests', { plan: planId }),
-    nnlGet('cms/test/national_norcet/tests', { plan: planId }),
+    nnlGetWithPlanFallback('cms/test/super_36/tests', { plan: pid }),
+    nnlGetWithPlanFallback('cms/test/norcet_pariksha/tests', { plan: pid }),
+    nnlGetWithPlanFallback('cms/test/national_norcet/tests', { plan: pid }),
     nnlGet('cms/test/pyp_grand/tests'),
-    nnlGet('cms/test/sub_assessment/tests', { plan: planId })
+    nnlGetWithPlanFallback('cms/test/sub_assessment/tests', { plan: pid })
   ]);
   return { super36Res, norcetRes, nationalRes, pypGrandRes, subAssRes };
 }
@@ -202,6 +253,11 @@ export async function deleteMyCustomTest(testId) {
 }
 
 // ─── CBVAT, Audio Books, Flashcards, Jobs, NORCET Guides, Book QR ─────────
+export async function fetchCbvatSubjects(planId) {
+  const pid = planId || await resolveActivePlanId();
+  return nnlGetWithPlanFallback('cms/test/sub_assessment/subjects', { plan: pid });
+}
+
 export async function fetchCbvatTopics(subjectId) {
   return nnlGet('cms/fe/cbvat/topic/', { subject: subjectId, page: 1, page_size: 100 });
 }
@@ -234,8 +290,9 @@ export async function markAudioCompleted(audioId) {
   return nnlRequest('POST', 'cms/audio_file/completed/', { audio_file_id: Number(audioId) });
 }
 
-export async function fetchFlashcardSubjects(planId = 40) {
-  return nnlGet('cms/fe/flashcard/subject/', { plan_id: planId, page: 1, page_size: 50 });
+export async function fetchFlashcardSubjects(planId) {
+  const pid = planId || await resolveActivePlanId();
+  return nnlGetWithPlanFallback('cms/fe/flashcard/subject/', { plan_id: pid, page: 1, page_size: 50 }, 'plan_id');
 }
 
 export async function fetchFlashcardTopics(subjectId) {
@@ -262,10 +319,11 @@ export async function fetchRecentAndWhatsNew() {
   return { recentRes, whatsNewRes };
 }
 
-export async function fetchAllExamsBundle(planId = 40) {
+export async function fetchAllExamsBundle(planId) {
+  const pid = planId || await resolveActivePlanId();
   const [examsRes, statsRes, trendTestsRes, trendVideosRes] = await Promise.all([
     nnlGet('payment/all_exams/listing', { page: 1, page_size: 50 }),
-    nnlGet('cms/all_exam/stats', { plan: planId }),
+    nnlGet('cms/all_exam/stats', { plan: pid }),
     nnlGet('cms/all_exam/trending_tests/'),
     nnlGet('cms/all_exam/trending_videos/')
   ]);
@@ -282,11 +340,8 @@ export async function fetchExamGuides(examId) {
 
 export async function fetchBookQrAndCodes() {
   const token = getRealAccessToken();
-  const [qrRes, codesRes] = await Promise.all([
-    nnlGet(token ? 'payment/fe/book_qr_codes/' : 'payment/fe/book_qr_codes/free_user'),
-    nnlGet(token ? 'payment/fe/book_codes/' : 'payment/fe/book_codes/free_user')
-  ]);
-  return { qrRes, codesRes };
+  const qrRes = await nnlGet(token ? 'payment/fe/book_qr_codes/' : 'payment/fe/book_qr_codes/free_user');
+  return { qrRes };
 }
 
 export async function scanBookQr(serialNumber) {
@@ -294,9 +349,10 @@ export async function scanBookQr(serialNumber) {
 }
 
 // ─── Saarthi Tips, Tricks, Tutor Lessons & Ratings ────────────────────────
-export async function fetchSaarthiEnhancements(planId = 40) {
+export async function fetchSaarthiEnhancements(planId) {
+  const pid = planId || await resolveActivePlanId();
   const [tutorsRes, tipsRes, mantraRes] = await Promise.all([
-    nnlGet('cms/saarthiaitutor_list', { plan_id: planId }),
+    nnlGetWithPlanFallback('cms/saarthiaitutor_list', { plan_id: pid }, 'plan_id'),
     nnlGet('sarthi/fe/saarthi_tips_and_tricks/', { page: 1, page_size: 40 }),
     nnlGet('sarthi/fe/success_mantra/')
   ]);

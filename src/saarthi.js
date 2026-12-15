@@ -5,8 +5,10 @@ import {
   fetchSaarthiEnhancements,
   toggleSaarthiTipLike,
   rateSaarthiItem,
+  resolveActivePlanId,
   extractArray
 } from './services/nnl172Service.js';
+import { getRealAccessToken } from './utils/authSession.js';
 
 // Local storage key for persistent Saarthi chat cache
 const SAARTHI_HISTORY_KEY = 'nnl_saarthi_chat_history_v4';
@@ -619,9 +621,17 @@ document.addEventListener('DOMContentLoaded', () => {
     if (chipsWrap) chipsWrap.style.display = which === 'chat' ? '' : 'none';
   };
 
+  const CURATED_SAARTHI_TIPS = [
+    { kind: 'curated', id: 0, title: 'ABG Rapid Decode — R.O.M.E.', body: 'Respiratory Opposite (pH ↑ PaCO2 ↓ = Alkalosis; pH ↓ PaCO2 ↑ = Acidosis). Metabolic Equal (pH and HCO3 move in the same direction).', liked: false, likes: 0 },
+    { kind: 'curated', id: 0, title: 'Hyperkalemia Priority Order', body: '1st: IV 10% Calcium Gluconate (protects heart immediately). 2nd: Regular Insulin + D50W + Nebulized Albuterol (shifts K+ into cells). 3rd: Kayexalate / Furosemide / Dialysis.', liked: false, likes: 0 },
+    { kind: 'curated', id: 0, title: 'Airway & Head Injury Rule', body: 'GCS ≤ 8 → Intubate! Keep head of bed elevated 30°, avoid hyperextension/neck flexion, and prevent hypoxia/hypercapnia spikes.', liked: false, likes: 0 },
+    { kind: 'curated', id: 0, title: 'Gold-Standard Antidotes', body: 'Heparin → Protamine Sulfate | Warfarin → Vitamin K | Opioids → Naloxone | MgSO4 → Calcium Gluconate | Paracetamol → N-acetylcysteine.', liked: false, likes: 0 }
+  ];
+
   async function ensureEnhancements() {
     if (!enhancementsCache) {
-      enhancementsCache = await fetchSaarthiEnhancements(40);
+      const pid = await resolveActivePlanId();
+      enhancementsCache = await fetchSaarthiEnhancements(pid);
     }
     return enhancementsCache;
   }
@@ -638,15 +648,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const { tipsRes, mantraRes } = await ensureEnhancements();
     const tips = extractArray(tipsRes.data);
     const mantras = extractArray(mantraRes.data);
-    const allCards = [
+    const serverCards = [
       ...tips.map(t => ({ kind: 'tip', id: t.id, title: t.title || t.subject || 'High-Yield Tip', body: t.description || t.content || t.text || '', liked: Boolean(t.is_liked), likes: Number(t.like_count || 0) })),
       ...mantras.map(m => ({ kind: 'mantra', id: m.id, title: m.title || 'Success Mantra', body: m.description || m.quote || m.content || '', liked: Boolean(m.is_liked), likes: Number(m.like_count || 0) }))
     ];
-    if (!allCards.length) {
-      chatLog.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-secondary);">Sign in with your mobile number or check back soon for new Tips &amp; Tricks.</div>`;
-      return;
-    }
+    const allCards = serverCards.length ? serverCards : CURATED_SAARTHI_TIPS;
+    const authBanner = !getRealAccessToken()
+      ? `<div style="background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;"><span style="font-size:12.5px;color:var(--text-secondary);">Sign in with your mobile number to sync live NNL Tips &amp; Likes.</span><button type="button" class="btn-note-view saarthi-signin-btn" style="height:30px;padding:0 12px;font-size:12px;cursor:pointer;">Sign In</button></div>`
+      : '';
     chatLog.innerHTML = `<div style="display:flex;flex-direction:column;gap:10px;padding:12px;">
+      ${authBanner}
       ${allCards.map(c => `
         <div style="background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:14px;padding:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
@@ -657,6 +668,7 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
       `).join('')}
     </div>`;
+    chatLog.querySelectorAll('.saarthi-signin-btn').forEach(b => b.addEventListener('click', () => window.__nnlPromptSignIn?.('Sign In', 'Sign in with your mobile number to sync live Saarthi Tips.')));
     chatLog.querySelectorAll('.btn-like-saarthi-tip').forEach(btn => {
       btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-id');
@@ -669,6 +681,11 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
   });
+
+  // Auto-open tab if URL contains ?tab=tips or ?tab=tutors
+  const sTab = new URLSearchParams(window.location.search).get('tab');
+  if (sTab === 'tips') tabTips?.click();
+  else if (sTab === 'tutors') setTimeout(() => tabTutors?.click(), 50);
 
   tabTutors?.addEventListener('click', async () => {
     setActiveTab('tutors');

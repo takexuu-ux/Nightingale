@@ -1,6 +1,7 @@
 // Nightingale Study Hub — NNL 1.172 Tools: CBVAT, Audio Books, Flashcards, Job Updates, Exam Guides & Book QR Scanner
 import './apk/apk-shell.js';
 import {
+  fetchCbvatSubjects,
   fetchCbvatTopics,
   fetchCbvatSubtopics,
   fetchAudioBundles,
@@ -19,7 +20,7 @@ import {
   fetchBookQrAndCodes,
   scanBookQr,
   toggleBookmarkItem,
-  nnlGet,
+  resolveActivePlanId,
   extractArray
 } from './services/nnl172Service.js';
 import { QBANK_SUBJECTS } from './data/allTestsCatalog.js';
@@ -30,12 +31,37 @@ let activeTab = new URLSearchParams(window.location.search).get('tab') || 'cbvat
 const contentEl = document.getElementById('explore-content');
 const tabsEl = document.getElementById('explore-tabs');
 
+const CURATED_FLASHCARDS = [
+  { id: 'fc-1', subject: 'Critical Care', front: 'ABG Interpretation — R.O.M.E. Rule', back: 'Respiratory Opposite (pH up / PaCO2 down = Alkalosis; pH down / PaCO2 up = Acidosis). Metabolic Equal (pH & HCO3 move together). Normal: pH 7.35–7.45, PaCO2 35–45, HCO3 22–26.' },
+  { id: 'fc-2', subject: 'Emergency', front: 'Hyperkalemia (> 5.0 mEq/L) Priority Step 1 Drug', back: 'IV 10% Calcium Gluconate slow push stabilizes myocardial membrane first (does NOT lower serum K+). Next: Regular Insulin + D50W & nebulized Salbutamol to shift K+ intracellularly.' },
+  { id: 'fc-3', subject: 'Pharmacology', front: 'Essential NORCET Antidotes Pairings', back: 'Heparin → Protamine Sulfate | Warfarin → Vitamin K | Paracetamol → N-acetylcysteine | Opioids → Naloxone | MgSO4 Toxicity → Calcium Gluconate | Digoxin → DigiFab.' },
+  { id: 'fc-4', subject: 'Burns / Surgery', front: 'Parkland Burn Fluid Resuscitation Formula', back: '4 mL × Weight (kg) × %TBSA burned using Ringer’s Lactate. Give 50% in first 8 hours (timed from burn injury) and 50% over next 16 hours. Target urine output: 0.5–1.0 mL/kg/hr.' },
+  { id: 'fc-5', subject: 'OBG', front: 'Lochia Sequence & Postpartum Duration', back: 'Lochia Rubra (Days 1–3, dark red) → Lochia Serosa (Days 4–10, pinkish-brown) → Lochia Alba (Days 10–14+, yellowish-white). Foul odor indicates endometritis.' },
+  { id: 'fc-6', subject: 'Neuro / Trauma', front: 'Glasgow Coma Scale (GCS) Critical Threshold', back: 'Score range 3–15 (Eye 4 + Verbal 5 + Motor 6). Score ≤ 8 requires immediate endotracheal intubation. Decerebrate extension (2) is worse than decorticate flexion (3).' }
+];
+
+const CURATED_EXAMS_OVERVIEW = [
+  { id: 'ex-norcet', title: 'AIIMS NORCET Prelims & Mains', detail: 'Prelims (100 MCQs, 90 min, stage qualifying) + Mains (160 scenario MCQs, 180 min, 1/3rd negative marking).' },
+  { id: 'ex-rrb', title: 'RRB Nursing Superintendent', detail: '70% Professional Nursing + 30% Arithmetic, Reasoning, General Science & Current Affairs.' },
+  { id: 'ex-esic', title: 'ESIC / DSSSB / State CHO', detail: 'Focus on Community Health Nursing, Immunization (NIS), Maternal & Child Health, & First-Aid Protocols.' }
+];
+
 function esc(s) {
   return String(s || '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function authBannerHtml(msg = 'Sign in with your mobile number to sync your live NNL account modules.') {
+  if (getRealAccessToken()) return '';
+  return `
+    <div style="background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:14px;padding:12px 14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+      <div style="font-size:12.5px;font-weight:600;color:var(--text-secondary);line-height:1.4;flex:1;min-width:190px;">${esc(msg)}</div>
+      <button type="button" class="btn-note-view explore-signin-btn" style="height:32px;padding:0 13px;font-size:12px;cursor:pointer;flex-shrink:0;">Sign In</button>
+    </div>
+  `;
 }
 
 function emptyCard(title, msg, needLogin = false) {
@@ -52,7 +78,7 @@ function bindAuthBtns() {
   contentEl?.querySelectorAll('.explore-signin-btn').forEach(b => {
     b.addEventListener('click', () => {
       if (typeof window.__nnlPromptSignIn === 'function') {
-        window.__nnlPromptSignIn('Mobile Login Required', 'Sign in with your mobile number to unlock live NNL 1.172 modules.');
+        window.__nnlPromptSignIn('Mobile Login Required', 'Sign in with your mobile number to load live NNL study modules.');
       } else {
         window.location.href = '/index.html?login=1';
       }
@@ -96,11 +122,13 @@ async function renderTab(tabId) {
 
 // 1. CBVAT (Visual & Scenario Clinical Assessment)
 async function renderCbvat() {
-  const subRes = await nnlGet('cms/test/sub_assessment/subjects', { plan: 40 });
+  const planId = await resolveActivePlanId();
+  const subRes = await fetchCbvatSubjects(planId);
   const subjects = extractArray(subRes.data);
   const fallbackSubjects = subjects.length ? subjects : QBANK_SUBJECTS.map(s => ({ id: s.subjectId || s.id, title: s.title }));
 
   contentEl.innerHTML = `
+    ${subRes.authRequired ? authBannerHtml('Sign in with your mobile number to load live CBVAT clinical scenario tests & case PDFs.') : ''}
     <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:10px;" id="cbvat-sub-bar">
       ${fallbackSubjects.slice(0, 16).map((s, idx) => `
         <button type="button" class="filter-chip cbvat-sub-btn ${idx === 0 ? 'active' : ''}" data-sub="${esc(s.id)}" style="font-size:12px;padding:5px 12px;white-space:nowrap;">${esc(s.title || s.name || s.subject_name)}</button>
@@ -108,20 +136,25 @@ async function renderCbvat() {
     </div>
     <div id="cbvat-body"></div>
   `;
+  bindAuthBtns();
 
   const loadTopics = async (subId) => {
     const b = document.getElementById('cbvat-body');
     if (!b) return;
     b.innerHTML = `<div style="padding:20px;text-align:center;"><div class="spinner" style="margin:0 auto;"></div></div>`;
     const tRes = await fetchCbvatTopics(subId);
-    if (tRes.authRequired && !getRealAccessToken()) {
-      b.innerHTML = emptyCard('CBVAT Requires Mobile Login', 'Sign in with your mobile number to browse Clinical Visual & Scenario Assessment topics.', true);
+    if (tRes.authRequired) {
+      b.innerHTML = emptyCard(
+        'Mobile Sign-In Required for Live CBVAT',
+        'CBVAT visual case scenarios require an active NNL account login. Tap Sign In to load your live CBVAT modules.',
+        true
+      );
       bindAuthBtns();
       return;
     }
     const topics = extractArray(tRes.data);
     if (!topics.length) {
-      b.innerHTML = emptyCard('No CBVAT Topics Yet', 'No visual scenario topics returned for this subject.');
+      b.innerHTML = emptyCard('No CBVAT Topics in This Subject', 'Try selecting another subject tab above (like Medical Surgical or OBG).');
       return;
     }
     b.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;">
@@ -171,8 +204,12 @@ async function renderCbvat() {
 // 2. Audio Books / Audio Revision
 async function renderAudioBooks() {
   const [bundlesRes, subjRes] = await Promise.all([fetchAudioBundles(), fetchAudioSubjects()]);
-  if (subjRes.authRequired && !getRealAccessToken()) {
-    contentEl.innerHTML = emptyCard('Audio Revision Needs Mobile Login', 'Sign in with your mobile number to stream NNL Audio Books and high-yield audio revision tracks.', true);
+  if (subjRes.authRequired || bundlesRes.authRequired) {
+    contentEl.innerHTML = emptyCard(
+      'Audio Revision Needs Mobile Login',
+      'Sign in with your mobile number to stream NNL Audio Books and high-yield audio revision tracks.',
+      true
+    );
     bindAuthBtns();
     return;
   }
@@ -181,7 +218,14 @@ async function renderAudioBooks() {
   const list = subjects.length ? subjects : (bundles[0]?.subjects || bundles);
 
   if (!list.length) {
-    contentEl.innerHTML = emptyCard('Audio Library Unavailable', 'No audio subjects returned for your current plan.');
+    contentEl.innerHTML = emptyCard(
+      'Audio Library Sync',
+      getRealAccessToken()
+        ? 'No audio revision tracks are included in this plan yet.'
+        : 'Sign in with your mobile number to check audio revision tracks on your plan.',
+      !getRealAccessToken()
+    );
+    bindAuthBtns();
     return;
   }
 
@@ -290,22 +334,39 @@ async function renderAudioBooks() {
 }
 
 // 3. Flashcards
+function renderFlashcardListHtml(cards, isOfflineDeck = false) {
+  return cards.map(c => `
+    <div class="fc-flip-card" data-flipped="0" style="background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:16px;padding:16px;margin-bottom:10px;cursor:pointer;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;">
+        <span style="font-size:11px;font-weight:800;color:var(--accent);text-transform:uppercase;">${c.subject ? `${esc(c.subject)} • ` : ''}Tap card to flip</span>
+        ${!isOfflineDeck ? `<button type="button" class="fc-bm-btn" data-id="${esc(c.id)}" style="border:1px solid var(--border-subtle);background:var(--bg-subtle);color:var(--text-secondary);padding:3px 9px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;">Save</button>` : ''}
+      </div>
+      <div class="fc-front" style="font-size:14.5px;font-weight:700;color:var(--text-primary);line-height:1.45;">${esc(c.front || c.question || c.title)}</div>
+      <div class="fc-back hide" style="font-size:13.5px;color:var(--success-ink);background:var(--success-bg);border:1px solid var(--success-border);border-radius:10px;padding:10px 12px;margin-top:8px;line-height:1.45;">${esc(c.back || c.answer || c.explanation || 'Review summary')}</div>
+    </div>
+  `).join('');
+}
+
 async function renderFlashcards() {
-  const sRes = await fetchFlashcardSubjects(40);
-  if (sRes.authRequired && !getRealAccessToken()) {
-    contentEl.innerHTML = emptyCard('Flashcards Require Mobile Login', 'Sign in with your mobile number to study NNL interactive revision flashcards.', true);
-    bindAuthBtns();
-    return;
-  }
+  const planId = await resolveActivePlanId();
+  const sRes = await fetchFlashcardSubjects(planId);
   const subjects = extractArray(sRes.data);
-  if (!subjects.length) {
-    contentEl.innerHTML = emptyCard('No Flashcard Subjects', 'No flashcard decks available for your plan yet.');
+
+  if (sRes.authRequired || !subjects.length) {
+    contentEl.innerHTML = `
+      ${authBannerHtml('Sign in with your mobile number to sync your full NNL Flashcard library. High-Yield NORCET flashcards are ready below:')}
+      <div id="fc-offline-wrap">${renderFlashcardListHtml(CURATED_FLASHCARDS, true)}</div>
+    `;
+    bindAuthBtns();
+    contentEl.querySelectorAll('.fc-flip-card').forEach(card => {
+      card.addEventListener('click', () => card.querySelector('.fc-back')?.classList.toggle('hide'));
+    });
     return;
   }
 
   contentEl.innerHTML = `
     <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:10px;">
-      ${subjects.map((s, i) => `<button type="button" class="filter-chip fc-sub-btn ${i === 0 ? 'active' : ''}" data-sub="${esc(s.id)}" style="font-size:12px;padding:5px 12px;white-space:nowrap;">${esc(s.title || s.name)}</button>`).join('')}
+      ${subjects.map((s, i) => `<button type="button" class="filter-chip fc-sub-btn ${i === 0 ? 'active' : ''}" data-sub="${esc(s.id)}" style="font-size:12px;padding:5px 12px;white-space:nowrap;">${esc(s.title || s.name || s.subject_name)}</button>`).join('')}
     </div>
     <div id="fc-deck-body"></div>
   `;
@@ -321,19 +382,11 @@ async function renderFlashcards() {
       const tops = extractArray(topRes.data);
       b.innerHTML = tops.length
         ? tops.map(t => `<div style="background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:12px;padding:12px;margin-bottom:8px;"><strong style="color:var(--text-primary);font-size:13.5px;">${esc(t.title || t.name)}</strong></div>`).join('')
-        : emptyCard('No Flashcards', 'No cards in this subject yet.');
+        : renderFlashcardListHtml(CURATED_FLASHCARDS, true);
+      b.querySelectorAll('.fc-flip-card').forEach(c => c.addEventListener('click', () => c.querySelector('.fc-back')?.classList.toggle('hide')));
       return;
     }
-    b.innerHTML = cards.map(c => `
-      <div class="fc-flip-card" data-flipped="0" style="background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:16px;padding:16px;margin-bottom:10px;cursor:pointer;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <span style="font-size:11px;font-weight:800;color:var(--accent);text-transform:uppercase;">Tap card to flip</span>
-          <button type="button" class="fc-bm-btn" data-id="${esc(c.id)}" style="border:1px solid var(--border-subtle);background:var(--bg-subtle);color:var(--text-secondary);padding:3px 9px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;">Save</button>
-        </div>
-        <div class="fc-front" style="font-size:14.5px;font-weight:700;color:var(--text-primary);line-height:1.45;">${esc(c.front || c.question || c.title)}</div>
-        <div class="fc-back hide" style="font-size:14px;color:var(--success-ink);background:var(--success-bg);border:1px solid var(--success-border);border-radius:10px;padding:10px 12px;margin-top:8px;line-height:1.45;">${esc(c.back || c.answer || c.explanation || 'Review summary')}</div>
-      </div>
-    `).join('');
+    b.innerHTML = renderFlashcardListHtml(cards, false);
 
     b.querySelectorAll('.fc-flip-card').forEach(card => {
       card.addEventListener('click', (e) => {
@@ -344,7 +397,7 @@ async function renderFlashcards() {
     b.querySelectorAll('.fc-bm-btn').forEach(btn => {
       btn.addEventListener('click', async () => {
         const r = await toggleBookmarkItem('flashcard', btn.getAttribute('data-id'), true);
-        btn.textContent = r.ok ? 'Saved ✓' : 'Save';
+        btn.textContent = r.ok ? 'Saved' : 'Save';
       });
     });
   };
@@ -366,8 +419,10 @@ async function renderJobsAndUpdates() {
   const jobs = extractArray(jobsRes.data);
   const recent = extractArray(updRes.recentRes.data);
   const whatsNew = extractArray(updRes.whatsNewRes.data);
+  const authNeeded = jobsRes.authRequired || updRes.recentRes.authRequired;
 
   contentEl.innerHTML = `
+    ${authNeeded ? authBannerHtml('Sign in with your mobile number to sync live NNL Recruitment Alerts, Timelines & Current Affairs.') : ''}
     <div style="display:flex;flex-direction:column;gap:14px;">
       <div>
         <h3 style="margin:0 0 8px 2px;font-size:14.5px;font-weight:800;color:var(--text-primary);">Nursing Job Updates</h3>
@@ -393,16 +448,27 @@ async function renderJobsAndUpdates() {
               ` : ''}
             </div>
           `;
-        }).join('') : emptyCard('No Job Updates Found', getRealAccessToken() ? 'No recruitment notifications right now.' : 'Sign in to sync live recruitment timelines.', !getRealAccessToken())}
+        }).join('') : emptyCard('Live Job Feed Requires Login', 'Sign in with your registered mobile number above to load current Nursing Officer vacancy timelines & apply links.', !getRealAccessToken())}
       </div>
       <div>
-        <h3 style="margin:0 0 8px 2px;font-size:14.5px;font-weight:800;color:var(--text-primary);">What’s New &amp; Recent Updates</h3>
+        <h3 style="margin:0 0 8px 2px;font-size:14.5px;font-weight:800;color:var(--text-primary);">What’s New &amp; Exam Portals</h3>
         ${[...recent, ...whatsNew].length ? [...recent, ...whatsNew].map(u => `
           <div style="background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:12px;padding:12px 14px;margin-bottom:7px;">
             <div style="font-size:13.5px;font-weight:700;color:var(--text-primary);">${esc(u.title || u.heading || u.name || 'Update')}</div>
             ${u.description || u.body ? `<div style="font-size:12.5px;color:var(--text-secondary);margin-top:3px;">${esc(u.description || u.body)}</div>` : ''}
           </div>
-        `).join('') : emptyCard('Up to Date', 'Check back for recent announcements and current affairs.')}
+        `).join('') : `
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <a href="https://aiimsexams.ac.in" target="_blank" rel="noopener" style="text-decoration:none;background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;">
+              <div><strong style="font-size:13.5px;color:var(--text-primary);">AIIMS Exams Official Portal</strong><div style="font-size:12px;color:var(--text-muted);">NORCET Notices, Admit Cards &amp; Results</div></div>
+              <span class="btn-note-view" style="height:28px;padding:0 10px;font-size:11.5px;">Open</span>
+            </a>
+            <a href="/pyqs.html" style="text-decoration:none;background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;">
+              <div><strong style="font-size:13.5px;color:var(--text-primary);">University &amp; Previous Papers</strong><div style="font-size:12px;color:var(--text-muted);">3rd Year BSc Nursing PYQs &amp; High-Yield Topics</div></div>
+              <span class="btn-note-view" style="height:28px;padding:0 10px;font-size:11.5px;">Open</span>
+            </a>
+          </div>
+        `}
       </div>
     </div>
   `;
@@ -411,10 +477,34 @@ async function renderJobsAndUpdates() {
 
 // 5. NORCET Exam Guides, Trend Analysis PDFs & Exam Stats
 async function renderExamGuides() {
-  const { examsRes, statsRes, trendTestsRes } = await fetchAllExamsBundle(40);
+  const planId = await resolveActivePlanId();
+  const { examsRes, statsRes, trendTestsRes } = await fetchAllExamsBundle(planId);
   const exams = extractArray(examsRes.data);
   const stats = statsRes.data?.data || statsRes.data || {};
   const trendTests = extractArray(trendTestsRes.data);
+
+  if (examsRes.authRequired || !exams.length) {
+    contentEl.innerHTML = `
+      ${authBannerHtml('Sign in with your mobile number to download official NORCET Trend Analysis PDFs & Exam Calendar.')}
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        ${CURATED_EXAMS_OVERVIEW.map(ex => `
+          <div style="background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:14px;padding:14px 16px;">
+            <div style="font-size:14.5px;font-weight:800;color:var(--text-primary);">${esc(ex.title)}</div>
+            <div style="font-size:12.5px;color:var(--text-secondary);margin-top:4px;line-height:1.45;">${esc(ex.detail)}</div>
+          </div>
+        `).join('')}
+        <a href="/pyqs.html" style="text-decoration:none;background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:14px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div style="font-size:14px;font-weight:800;color:var(--text-primary);">NTRUHS &amp; University PYQs</div>
+            <div style="font-size:12px;color:var(--text-secondary);">Direct access to Question Papers &amp; Repeated Topics</div>
+          </div>
+          <span class="btn-note-view" style="height:30px;padding:0 12px;font-size:12px;">Open PYQs</span>
+        </a>
+      </div>
+    `;
+    bindAuthBtns();
+    return;
+  }
 
   contentEl.innerHTML = `
     <div style="display:flex;flex-direction:column;gap:12px;">
@@ -461,10 +551,6 @@ async function renderExamGuides() {
   });
 
   if (exams[0]) loadGuides(exams[0].id);
-  else {
-    document.getElementById('exam-guides-body').innerHTML = emptyCard('Sign In for All Exams Guides', 'Connect with your mobile number to load NORCET Trend Analysis & Exam Calendar PDFs.', !getRealAccessToken());
-    bindAuthBtns();
-  }
 }
 
 // 6. Book QR Scanner
@@ -472,6 +558,7 @@ async function renderBookQrScanner() {
   const { qrRes } = await fetchBookQrAndCodes();
   const savedCodes = extractArray(qrRes.data);
   contentEl.innerHTML = `
+    ${qrRes.authRequired ? authBannerHtml('Sign in with your mobile number to redeem NNL Book QR codes.') : ''}
     <div style="background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:16px;padding:16px;margin-bottom:12px;">
       <h3 style="margin:0 0 6px;font-size:15px;font-weight:800;color:var(--text-primary);">Book QR Code Unlock</h3>
       <p style="margin:0 0 12px;font-size:12.5px;color:var(--text-secondary);">Scan the QR code printed inside your NNL book or enter its serial number below.</p>
@@ -490,6 +577,7 @@ async function renderBookQrScanner() {
       ${savedCodes.map(c => `<div class="doc-card" style="padding:12px 14px;margin-bottom:7px;font-size:13px;font-weight:700;color:var(--text-primary);">${esc(c.book_title || c.title || c.serial_number || 'Unlocked Book')}</div>`).join('')}
     ` : ''}
   `;
+  bindAuthBtns();
 
   const statusEl = document.getElementById('qr-status-msg');
   const submitBtn = document.getElementById('qr-submit-btn');

@@ -9,10 +9,11 @@ import {
   createCustomTest,
   fetchMyCustomTests,
   deleteMyCustomTest,
+  resolveActivePlanId,
   extractArray
 } from '../services/nnl172Service.js';
 import { getRealAccessToken } from '../utils/authSession.js';
-import { QBANK_SUBJECTS } from '../data/allTestsCatalog.js';
+import { QBANK_SUBJECTS, PRACTICE_TEST_SERIES } from '../data/allTestsCatalog.js';
 
 function esc(s) {
   return String(s || '')
@@ -22,13 +23,39 @@ function esc(s) {
     .replace(/"/g, '&quot;');
 }
 
-function renderAuthNoticeCard(title, desc) {
+function getCuratedQuickDrills(kind = 'daily', limit = 6) {
+  const pool = [];
+  if (kind === 'super') {
+    PRACTICE_TEST_SERIES.slice(0, 4).forEach(s => {
+      (s.tests || []).slice(0, 2).forEach(t => pool.push({ ...t, category_title: s.title }));
+    });
+  } else {
+    QBANK_SUBJECTS.slice(0, 6).forEach(s => {
+      const t = s.tests?.[0];
+      if (t) pool.push({ ...t, category_title: s.title });
+    });
+  }
+  return pool.slice(0, limit);
+}
+
+function renderAuthNoticeCard(title, desc, showDrillsKind = '') {
+  const drills = showDrillsKind ? getCuratedQuickDrills(showDrillsKind) : [];
   return `
-    <div class="notes-empty-state" style="grid-column:1/-1;padding:24px 18px;">
-      <h3 class="notes-empty-title">${esc(title)}</h3>
-      <p class="notes-empty-desc">${esc(desc)}</p>
-      <button type="button" class="btn-note-view nnl172-signin-trigger" style="display:inline-flex;margin-top:12px;cursor:pointer;">Sign In with Mobile</button>
+    <div class="notes-empty-state" style="grid-column:1/-1;padding:18px 16px;text-align:left;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:190px;">
+          <h3 class="notes-empty-title" style="margin:0 0 4px;">${esc(title)}</h3>
+          <p class="notes-empty-desc" style="margin:0;">${esc(desc)}</p>
+        </div>
+        <button type="button" class="btn-note-view nnl172-signin-trigger" style="display:inline-flex;cursor:pointer;flex-shrink:0;">Sign In with Mobile</button>
+      </div>
     </div>
+    ${drills.length ? `
+      <div style="grid-column:1/-1;margin-top:6px;">
+        <div style="font-size:12px;font-weight:800;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em;margin:0 0 8px 2px;">Ready-to-Practice Clinical Drills</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">${renderTestRowsHtml(drills)}</div>
+      </div>
+    ` : ''}
   `;
 }
 
@@ -119,18 +146,20 @@ function renderPollCardHtml(pollJson) {
   `;
 }
 
-export async function render172TestsSection(section, gridEl, { planId = 40, onLaunchTest } = {}) {
+export async function render172TestsSection(section, gridEl, { planId, onLaunchTest } = {}) {
   if (!gridEl) return;
+  const resolvedPlan = planId || await resolveActivePlanId();
   gridEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:28px;"><div class="spinner" style="margin:0 auto 10px;"></div><p style="font-size:13px;color:var(--text-muted);">Loading live NNL content...</p></div>`;
 
   if (section === 'daily_quiz') {
     const [{ todayRes, statsRes, subjectsRes, testsRes, streakRes }, pollRes] = await Promise.all([
-      fetchDailyQuizBundle(planId),
+      fetchDailyQuizBundle(resolvedPlan),
       fetchDailyPoll()
     ]);
-    if (todayRes.authRequired && !getRealAccessToken()) {
-      gridEl.innerHTML = (pollRes.ok ? renderPollCardHtml(pollRes.data) : '') + renderAuthNoticeCard('Daily Quiz Needs Mobile Login', 'Sign in with your registered mobile number to unlock today’s quiz and streak tracker.');
+    if (todayRes.authRequired || !getRealAccessToken()) {
+      gridEl.innerHTML = (pollRes.ok ? renderPollCardHtml(pollRes.data) : '') + renderAuthNoticeCard('Daily Quiz Needs Mobile Login', 'Sign in with your mobile number to sync today’s official quiz & streak, or start a quick drill below.', 'daily');
       bindAuthTriggers(gridEl);
+      bindStartTestButtons(gridEl, onLaunchTest);
       return;
     }
     const stats = statsRes.data?.data || statsRes.data || {};
@@ -178,10 +207,11 @@ export async function render172TestsSection(section, gridEl, { planId = 40, onLa
   }
 
   if (section === 'daily_round') {
-    const { statsRes, subjectsRes, testsRes, streakRes } = await fetchDailyRoundBundle(planId);
-    if (statsRes.authRequired && testsRes.authRequired && !getRealAccessToken()) {
-      gridEl.innerHTML = renderAuthNoticeCard('Daily Round Needs Mobile Login', 'Sign in with your mobile number to access Daily Round Clinical Drills & Streak.');
+    const { statsRes, subjectsRes, testsRes, streakRes } = await fetchDailyRoundBundle(resolvedPlan);
+    if ((statsRes.authRequired || testsRes.authRequired) && !getRealAccessToken()) {
+      gridEl.innerHTML = renderAuthNoticeCard('Daily Round Needs Mobile Login', 'Sign in with your mobile number to sync Daily Round streaks, or practice a drill below.', 'daily');
       bindAuthTriggers(gridEl);
+      bindStartTestButtons(gridEl, onLaunchTest);
       return;
     }
     const stats = statsRes.data?.data || statsRes.data || {};
@@ -209,7 +239,7 @@ export async function render172TestsSection(section, gridEl, { planId = 40, onLa
   }
 
   if (section === 'super_tests') {
-    const { super36Res, norcetRes, nationalRes, pypGrandRes, subAssRes } = await fetchSuperTestsBundle(planId);
+    const { super36Res, norcetRes, nationalRes, pypGrandRes, subAssRes } = await fetchSuperTestsBundle(resolvedPlan);
     const allGroups = [
       { label: 'Super 36 / Super 50 High-Yield', items: extractArray(super36Res.data) },
       { label: 'NORCET Pariksha', items: extractArray(norcetRes.data) },
@@ -218,9 +248,10 @@ export async function render172TestsSection(section, gridEl, { planId = 40, onLa
       { label: 'Subject Assessments', items: extractArray(subAssRes.data) }
     ];
     const hasAny = allGroups.some(g => g.items.length > 0);
-    if (!hasAny && !getRealAccessToken()) {
-      gridEl.innerHTML = renderAuthNoticeCard('Super Tests Require Mobile Login', 'Sign in with your mobile number to view Super 36/50 and NORCET Pariksha tests.');
+    if (!hasAny) {
+      gridEl.innerHTML = renderAuthNoticeCard('Super Tests Sync', getRealAccessToken() ? 'No Super 36/50 tests matched right now — try a curated mock test below.' : 'Sign in with your mobile number to view Super 36/50 & NORCET Pariksha, or try a curated mock test below.', 'super');
       bindAuthTriggers(gridEl);
+      bindStartTestButtons(gridEl, onLaunchTest);
       return;
     }
     gridEl.innerHTML = allGroups.filter(g => g.items.length > 0).map(g => `

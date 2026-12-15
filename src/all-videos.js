@@ -1554,7 +1554,7 @@ async function openRecordingPlayer(recording) {
     loader.remove();
     const hasExtras = Boolean(recording.notePdfUrl || recording.testId);
     if (!hasExtras && typeof window.__nnlPromptSignIn === 'function') {
-      viewerModal.classList.add('hide');
+      viewer.classList.add('hide');
       document.body.classList.remove('modal-open');
       await window.__nnlPromptSignIn('Sign In to Watch Video', 'Log in with your mobile number to stream this video lecture.');
       return;
@@ -1572,7 +1572,7 @@ async function openRecordingPlayer(recording) {
       if (cancelBtn) {
         cancelBtn.classList.remove('hide');
         cancelBtn.onclick = () => {
-          viewerModal.classList.add('hide');
+          viewer.classList.add('hide');
           document.body.classList.remove('modal-open');
         };
       }
@@ -1609,6 +1609,36 @@ async function openRecordingPlayer(recording) {
         iframe.setAttribute('allowfullscreen', 'true');
         iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
         bodyEl.appendChild(iframe);
+
+        // Catch NNL 2031/2127 mobile-app restriction inside VdoCipher web iframe and show clear message
+        const onIframeMsg = (ev) => {
+          try {
+            const payload = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
+            const code = Number(payload?.error?.code || payload?.code || 0);
+            const msg = String(payload?.error?.message || payload?.message || '');
+            if (code === 2127 || code === 2031 || msg.toLowerCase().includes('mobile app')) {
+              window.removeEventListener('message', onIframeMsg);
+              if (noUrlEl) {
+                const errTitle = document.getElementById('recording-error-title');
+                const errDesc = document.getElementById('recording-error-desc');
+                const cancelBtn = document.getElementById('recording-cancel-btn');
+                if (errTitle) errTitle.textContent = `NNL ONE App Required (${code || 2127})`;
+                if (errDesc) errDesc.textContent = 'NNL locks this batch video to the official Play Store NNL ONE app. All Videos syllabus lectures, notes & tests still work here.';
+                if (cancelBtn) {
+                  cancelBtn.classList.remove('hide');
+                  cancelBtn.onclick = () => viewer.classList.add('hide');
+                }
+                if (retryBtn) {
+                  retryBtn.textContent = 'Retry';
+                  retryBtn.style.display = 'inline-flex';
+                }
+                iframe.remove();
+                noUrlEl.classList.remove('hide');
+              }
+            }
+          } catch {}
+        };
+        window.addEventListener('message', onIframeMsg, { once: false });
 
         // Load Video Chapters (1.172 videocipher_chapters) + Server Bookmark button
         const chBar = document.getElementById('recording-chapters-bar');
@@ -1652,8 +1682,21 @@ async function openRecordingPlayer(recording) {
         loader.remove();
         const errTitle = document.getElementById('recording-error-title');
         const errDesc = document.getElementById('recording-error-desc');
-        if (errTitle) errTitle.textContent = 'Session Login Required';
-        if (errDesc) errDesc.textContent = err.message || 'Session expired — please log in again on the home page.';
+        const cancelBtn = document.getElementById('recording-cancel-btn');
+        if (errTitle) errTitle.textContent = 'Mobile Sign-In Required';
+        if (errDesc) errDesc.textContent = err.message || 'Your session expired — please sign in again with your mobile number.';
+        if (cancelBtn) {
+          cancelBtn.classList.remove('hide');
+          cancelBtn.onclick = () => viewer.classList.add('hide');
+        }
+        if (retryBtn) {
+          retryBtn.textContent = 'Log out & Sign in';
+          retryBtn.style.display = 'inline-flex';
+          retryBtn.onclick = () => {
+            clearGuestFlags();
+            window.location.href = '/index.html?login=1';
+          };
+        }
         noUrlEl.classList.remove('hide');
         return;
       }

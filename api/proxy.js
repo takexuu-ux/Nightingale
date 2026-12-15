@@ -9,9 +9,18 @@ export const config = {
 
 const UPSTREAM_ORIGIN = 'https://prod-api.nnlone.com';
 
+function toggleTrailingSlash(subPath) {
+  const [p, q] = String(subPath || '/').split('?');
+  if (!p || p === '/') return subPath;
+  const toggled = p.endsWith('/') ? p.slice(0, -1) : `${p}/`;
+  return q ? `${toggled}?${q}` : toggled;
+}
+
 function normalizeUpstreamSubpath(rawReqUrl = '/') {
   const parsed = new URL(String(rawReqUrl || '/'), 'http://localhost');
   const proxyPath = parsed.searchParams.get('__proxy_path');
+  const exactNoSlash = parsed.searchParams.get('__exact') === '1';
+  parsed.searchParams.delete('__exact');
 
   let pathname;
   if (proxyPath !== null) {
@@ -22,9 +31,9 @@ function normalizeUpstreamSubpath(rawReqUrl = '/') {
     if (!pathname.startsWith('/')) pathname = '/' + pathname;
   }
 
-  // Preserve Django REST Framework trailing slash so upstream never 301-redirects relative to root
+  // Legacy DRF routes expect trailing slash unless NNL 1.172 non-slash route is flagged
   const hasExtension = /\.[a-z0-9]{1,8}$/i.test(pathname);
-  if (pathname !== '/' && !pathname.endsWith('/') && !hasExtension) {
+  if (!exactNoSlash && pathname !== '/' && !pathname.endsWith('/') && !hasExtension) {
     pathname += '/';
   }
 
@@ -121,7 +130,17 @@ export default async function handler(req, res) {
       forwardHeaders['content-length'] = String(bodyBuf.length);
     }
 
-    const result = await forwardRequest(targetUrl, req.method || 'GET', forwardHeaders, bodyBuf);
+    let result = await forwardRequest(targetUrl, req.method || 'GET', forwardHeaders, bodyBuf);
+    if (result.status === 404) {
+      const altSubPath = toggleTrailingSlash(subPath);
+      if (altSubPath !== subPath) {
+        const altUrl = new URL(altSubPath, UPSTREAM_ORIGIN).toString();
+        const altRes = await forwardRequest(altUrl, req.method || 'GET', forwardHeaders, bodyBuf);
+        if (altRes.status !== 404) {
+          result = altRes;
+        }
+      }
+    }
 
     res.statusCode = result.status;
     for (const [k, v] of Object.entries(result.headers)) {
