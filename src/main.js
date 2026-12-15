@@ -1,7 +1,11 @@
 import './apk/apk-shell.js';
 import { IS_HINGLISH_APK, persistApkSession, clearApkSession } from './config/appMode.js';
-import { fetchFreshVdoCipherOtp, hydrateAndroidAuthSession } from './utils/batch104Sync.js';
+import { fetchFreshVdoCipherOtp, hydrateAndroidAuthSession, refreshAccessToken as sharedRefreshAccessToken, shouldRefreshForResponse } from './utils/batch104Sync.js';
 import { setAuthenticatedSession, clearAllAuthSession, enterGuestAccess, isGuestSession, getRealAccessToken } from './utils/authSession.js';
+
+if (typeof window !== 'undefined') {
+  window.__nnlHydrateAuthSession = hydrateAndroidAuthSession;
+}
 import {
   getWatchHistory,
   getRecentlyWatchedLectures,
@@ -1398,7 +1402,7 @@ async function joinEmbeddedClassroom(classId, title, instructorName) {
       }
     });
 
-    if (response.status === 401 || response.status === 403) {
+    if (await shouldRefreshForResponse(response)) {
       const refreshed = await refreshAccessToken();
       if (refreshed) {
         const newToken = localStorage.getItem('nnl_access_token');
@@ -3063,78 +3067,112 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
     return;
   }
 
+  const extractClassesArray = (rawData) => {
+    if (!rawData) return [];
+    const topList = Array.isArray(rawData)
+      ? rawData
+      : Array.isArray(rawData.data)
+        ? rawData.data
+        : Array.isArray(rawData.data?.classes)
+          ? rawData.data.classes
+          : Array.isArray(rawData.data?.results)
+            ? rawData.data.results
+            : Array.isArray(rawData.classes)
+              ? rawData.classes
+              : Array.isArray(rawData.results)
+                ? rawData.results
+                : [];
+    const flattened = [];
+    for (const item of topList) {
+      if (item && Array.isArray(item.classes)) {
+        for (const cls of item.classes) {
+          if (cls && typeof cls === 'object') {
+            flattened.push({
+              ...cls,
+              status: cls.status || item.status,
+              year: cls.year || item.year
+            });
+          }
+        }
+      } else if (item && typeof item === 'object') {
+        flattened.push(item);
+      }
+    }
+    return flattened;
+  };
+
+  const fetchClassesEndpoint = async (endpointUrl, activeTk, timeoutMs = 15000) => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(endpointUrl, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${activeTk}`,
+          'Accept': 'application/json',
+          'Content-Type': 'application/json'
+        },
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  };
+
   activeDashboardFetchPromise = (async () => {
     try {
-      let url = `${API_BASE}/cms/v2/live_classes/`;
-      if (activeTab === 'recordings') {
-        url = `${API_BASE}/cms/v2/live_classes_recordings/`;
-      }
+      const candidateUrls = activeTab === 'recordings'
+        ? [`${API_BASE}/cms/v2/live_classes_recordings/`]
+        : [
+            `${API_BASE}/cms/v2/live_classes/live_upcoming_past_classes/`,
+            `${API_BASE}/cms/v2/live_classes/`,
+            `${API_BASE}/cms/v2/live_classes/upcoming_classes/`
+          ];
 
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
-      let response;
-      try {
-        response = await fetch(url, {
-          method: 'GET',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Accept': 'application/json',
-            'Content-Type': 'application/json'
-          },
-          signal: controller.signal
-        });
-      } finally {
-        clearTimeout(timeoutId);
-      }
+      let rawData = null;
+      let activeToken = token;
+      let loaded = false;
 
-      if (response.status === 401 || response.status === 403) {
-        const refreshed = await refreshAccessToken();
-        if (refreshed) {
-          loadDashboard(isSilent);
-          return;
+      for (const candidateUrl of candidateUrls) {
+        let response;
+        try {
+          response = await fetchClassesEndpoint(candidateUrl, activeToken, 15000);
+        } catch (netErr) {
+          console.warn('[Dashboard] Endpoint fetch timeout/error:', candidateUrl, netErr?.message || netErr);
+          continue;
         }
-        clearAlert();
-        if (response.status === 401 && !isGuest && navigator.onLine !== false) {
-          handleLogout();
-        }
-        return;
-      }
 
-      let rawData;
-      if (!response.ok) {
-        const fallbackUrl = activeTab === 'recordings' 
-          ? `${API_BASE}/cms/v2/live_classes_recordings/` 
-          : `${API_BASE}/cms/v2/live_classes/`;
-        
-        const fbResponse = await fetch(fallbackUrl, {
-          method: 'GET',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Accept': 'application/json'
+        if (await shouldRefreshForResponse(response)) {
+          const refreshed = await refreshAccessToken();
+          if (refreshed) {
+            activeToken = getRealAccessToken() || localStorage.getItem('nnl_access_token') || activeToken;
+            try {
+              response = await fetchClassesEndpoint(candidateUrl, activeToken, 15000);
+            } catch (retryErr) {
+              console.warn('[Dashboard] Retry failed:', candidateUrl, retryErr?.message || retryErr);
+              continue;
+            }
+          } else {
+            clearAlert();
+            if (response.status === 401 && !isGuest && navigator.onLine !== false) {
+              handleLogout();
+            }
+            return;
           }
-        });
-
-        if (!fbResponse.ok) {
-          throw new Error('Failed to load classes from server.');
         }
 
-        rawData = await fbResponse.json();
-      } else {
-        rawData = await response.json();
-      }
-
-      let freshClasses = [];
-      if (rawData) {
-        if (Array.isArray(rawData)) {
-          freshClasses = rawData;
-        } else if (rawData.data && Array.isArray(rawData.data)) {
-          freshClasses = rawData.data;
-        } else if (rawData.classes && Array.isArray(rawData.classes)) {
-          freshClasses = rawData.classes;
-        } else if (rawData.results && Array.isArray(rawData.results)) {
-          freshClasses = rawData.results;
+        if (response && response.ok) {
+          rawData = await response.json();
+          loaded = true;
+          break;
         }
       }
+
+      if (!loaded) {
+        throw new Error('Failed to load classes from server.');
+      }
+
+      const freshClasses = extractClassesArray(rawData);
 
       const nextSig = `${activeBatch}|${activeTab}|${JSON.stringify(freshClasses)}`;
       classesData = freshClasses;
@@ -5434,31 +5472,11 @@ if (backToPhoneBtn) {
 // Silent token refresh — call /api/auth/token/refresh/ with the stored refresh token.
 // Returns true if a new access token was successfully obtained and stored.
 async function refreshAccessToken() {
-  const refreshToken = localStorage.getItem('nnl_refresh_token');
-  if (!refreshToken) return false;
-
-  try {
-    const response = await fetch(`${API_BASE}/auth/token/refresh/`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify({ refresh: refreshToken })
-    });
-
-    if (!response.ok) return false;
-
-    const data = await response.json();
-    const newToken = data.access || data.access_token || data.token;
-    if (!newToken) return false;
-
-    localStorage.setItem('nnl_access_token', newToken);
-    if (data.refresh) localStorage.setItem('nnl_refresh_token', data.refresh);
-    persistApkSession();
-    console.log('Access token refreshed silently.');
-    return true;
-  } catch (e) {
-    console.warn('Silent token refresh failed:', e);
-    return false;
-  }
+  const newToken = await sharedRefreshAccessToken();
+  if (!newToken) return false;
+  persistApkSession();
+  console.log('Access token refreshed silently.');
+  return true;
 }
 
 // Logout handler
@@ -6470,7 +6488,7 @@ async function renderSubjectLibrary(isSilent = false) {
         }
       });
       
-      if (response.status === 401 || response.status === 403) {
+      if (await shouldRefreshForResponse(response)) {
         const refreshed = await refreshAccessToken();
         if (refreshed) {
           const newToken = localStorage.getItem('nnl_access_token');
@@ -7443,7 +7461,7 @@ async function loadQuiz(testId, testTitle, duration, initialMode = 'practice') {
       headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' }
     });
     
-    if (response.status === 401 || response.status === 403) {
+    if (await shouldRefreshForResponse(response)) {
       const refreshed = await refreshAccessToken();
       if (refreshed) {
         const newToken = localStorage.getItem('nnl_access_token');

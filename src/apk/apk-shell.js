@@ -349,7 +349,7 @@ function buildSidePanel() {
       <div class="apk-side-card apk-ota-update-card" style="padding:10px 14px; margin-bottom:8px;">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
           <div class="apk-side-section-title" style="margin:0;font-size:12.5px;">App Updates</div>
-          <span id="apk-side-ver-tag" class="apk-ota-badge" style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(124,58,237,0.18);color:var(--accent);border:1px solid rgba(167,139,250,0.3);">v1.0.52</span>
+          <span id="apk-side-ver-tag" class="apk-ota-badge" style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(124,58,237,0.18);color:var(--accent);border:1px solid rgba(167,139,250,0.3);">v1.0.53</span>
         </div>
         <div style="display:flex;flex-direction:column;width:100%;gap:6px;">
           <button type="button" id="apk-side-check-update-btn" class="apk-theme-btn" style="width:100%;justify-content:center;height:34px;font-size:12px;font-weight:700;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);color:var(--text-primary);border-radius:9px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:0 12px;transition:all 0.2s ease;">
@@ -446,7 +446,7 @@ function buildSidePanel() {
     .then(r => (r.ok ? r.json() : null))
     .then(st => {
       if (st && sideVerTag) {
-        const nat = st.nativeVersionCode || 49;
+        const nat = st.nativeVersionCode || 53;
         const web = st.webVersion || '';
         sideVerTag.textContent = web ? `v1.0.${nat} • w${web}` : `v1.0.${nat}`;
       }
@@ -720,7 +720,7 @@ function buildSidePanel() {
         } else {
           updatePendingType = null;
           if (sideVerTag) {
-            const nat = data.currentNativeVersionCode || 49;
+            const nat = data.currentNativeVersionCode || 53;
             const web = data.currentWebVersion || '';
             sideVerTag.textContent = web ? `v1.0.${nat} • w${web}` : `v1.0.${nat}`;
             sideVerTag.style.background = 'rgba(124,58,237,0.18)';

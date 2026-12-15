@@ -41,6 +41,9 @@ export function hydrateAndroidAuthSession() {
 }
 
 hydrateAndroidAuthSession();
+if (typeof window !== 'undefined') {
+  window.__nnlHydrateAuthSession = hydrateAndroidAuthSession;
+}
 
 const BATCH_CONFIGS = {
   8: {
@@ -89,30 +92,52 @@ function fetchWithTimeout(url, options = {}, ms = 20000) {
   return fetch(url, { ...options, signal: ctrl.signal }).finally(() => clearTimeout(timer));
 }
 
+export async function shouldRefreshForResponse(res) {
+  if (!res) return false;
+  if (res.status === 401) return true;
+  if (res.status !== 403) return false;
+  try {
+    const body = (await res.clone().text()).toLowerCase();
+    return body.includes('token_not_valid') || body.includes('token') || body.includes('expired');
+  } catch {
+    return false;
+  }
+}
+
 let inFlightRefreshPromise = null;
+
+async function postTokenRefreshEndpoint(endpoint, refresh) {
+  return fetchWithTimeout(`${API_BASE}${endpoint}`, {
+    method: 'POST',
+    cache: 'no-store',
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'Cache-Control': 'no-cache, no-store'
+    },
+    body: JSON.stringify({ refresh })
+  }, 12000);
+}
 
 export async function refreshAccessToken() {
   hydrateAndroidAuthSession();
   const refresh = localStorage.getItem('nnl_refresh_token');
   if (!refresh) return false;
   if (inFlightRefreshPromise) return inFlightRefreshPromise;
+  if (typeof window !== 'undefined' && window.__nnlSharedRefreshPromise) {
+    return window.__nnlSharedRefreshPromise;
+  }
 
-  inFlightRefreshPromise = (async () => {
+  const run = (async () => {
     try {
-      const res = await fetchWithTimeout(`${API_BASE}/auth/token/refresh/`, {
-        method: 'POST',
-        cache: 'no-store',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-          'Cache-Control': 'no-cache, no-store'
-        },
-        body: JSON.stringify({ refresh })
-      }, 12000);
+      let res = await postTokenRefreshEndpoint('/auth/token/refresh/', refresh);
+      if (res.status === 404 || res.status === 405) {
+        res = await postTokenRefreshEndpoint('/auth/session/refresh/', refresh);
+      }
       if (!res.ok) return false;
       const data = await res.json();
-      const newAccess = data.access || data.data?.access;
-      const newRefresh = data.refresh || data.data?.refresh || refresh;
+      const newAccess = data.access || data.access_token || data.token || data.data?.access || data.data?.access_token;
+      const newRefresh = data.refresh || data.refresh_token || data.data?.refresh || data.data?.refresh_token || refresh;
       if (newAccess) {
         localStorage.setItem('nnl_access_token', newAccess);
         if (newRefresh) localStorage.setItem('nnl_refresh_token', newRefresh);
@@ -134,9 +159,14 @@ export async function refreshAccessToken() {
     return false;
   })().finally(() => {
     inFlightRefreshPromise = null;
+    if (typeof window !== 'undefined' && window.__nnlSharedRefreshPromise === run) {
+      window.__nnlSharedRefreshPromise = null;
+    }
   });
 
-  return inFlightRefreshPromise;
+  inFlightRefreshPromise = run;
+  if (typeof window !== 'undefined') window.__nnlSharedRefreshPromise = run;
+  return run;
 }
 
 export async function fetchWithAutoAuth(pathOrUrl, options = {}) {
@@ -160,7 +190,7 @@ export async function fetchWithAutoAuth(pathOrUrl, options = {}) {
     ...options,
     headers: buildHeaders(token)
   });
-  if (res.status === 401 || res.status === 403) {
+  if (await shouldRefreshForResponse(res)) {
     const refreshed = await refreshAccessToken();
     if (refreshed) {
       token = getRealAccessToken();
