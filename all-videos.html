@@ -520,7 +520,7 @@
 
         <!-- VIEW 2: Compact Subject Lectures View -->
         <section id="subject-detail-view" class="subject-detail-view hide">
-          <!-- Subject Detail Header: Row 1 Back & Subject Title; Row 2 Left Video Count, Right Person Icon & Teacher Name -->
+          <!-- Subject Detail Header: Single Top Row + Compact Meta Strip -->
           <div class="notes-detail-compact-bar">
             <div class="subject-detail-top-line">
               <button id="btn-back-to-subjects" class="btn-notes-back" type="button" aria-label="Go Back">
@@ -528,23 +528,29 @@
                 <span>Back</span>
               </button>
               <h2 id="subject-detail-title" class="subject-detail-title">Subject Title</h2>
+              <button id="detail-search-toggle" class="apk-search-toggle-btn detail-search-toggle-btn" type="button" title="Search Lectures" aria-label="Search Lectures">
+                <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
+                </svg>
+              </button>
             </div>
             <div class="subject-detail-sub-line">
               <span id="subject-detail-count" class="subject-detail-count">0 Videos</span>
-              <div class="subject-detail-teacher-box">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                <span id="subject-detail-teacher" class="subject-detail-teacher">NNL Faculty</span>
-              </div>
+              <span id="subject-detail-teacher" class="subject-detail-teacher">NNL Faculty</span>
             </div>
           </div>
 
-          <!-- Subject Importance & Topic Filter Pills -->
-          <div id="subject-importance-filters" style="display:flex; flex-wrap:nowrap; gap:6px; overflow-x:auto; margin-bottom:8px; padding-bottom:2px;"></div>
-          <div id="subject-topic-filters" style="display:none; flex-wrap:nowrap; gap:6px; overflow-x:auto; margin-bottom:10px; padding:6px 8px; background:var(--bg-glass); border:1px solid var(--border-subtle); border-radius:12px;"></div>
+          <!-- Single-Row Compact Filter Toolbar: Importance Pills + Topic Selector -->
+          <div class="vid-filter-toolbar">
+            <div id="subject-importance-filters" class="vid-imp-row"></div>
+            <div id="subject-topic-filters" class="vid-topic-wrap" style="display:none;">
+              <select id="subject-topic-select" class="vid-topic-select" aria-label="Filter by topic"></select>
+            </div>
+          </div>
 
-          <div class="sd-search-box">
+          <div id="sd-search-box" class="sd-search-box hide">
             <svg class="sd-search-icon" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
-            <input type="text" id="subject-lecture-search" placeholder="Filter lectures by title, topic, or day..." />
+            <input type="text" id="subject-lecture-search" placeholder="Filter lectures by title or topic..." />
           </div>
 
           <div id="subject-lectures-container" class="subject-lectures-container"></div>

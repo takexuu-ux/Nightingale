@@ -333,7 +333,7 @@ function buildSidePanel() {
       <!-- Quiet Version & Update Row -->
       <div class="apk-side-compact-section apk-ota-update-card" style="padding:10px 12px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <span id="apk-side-ver-tag" style="font-size:11.5px;font-weight:700;color:var(--text-secondary);">v1.0.56</span>
+          <span id="apk-side-ver-tag" style="font-size:11.5px;font-weight:700;color:var(--text-secondary);">v1.0.57</span>
           <button type="button" id="apk-side-check-update-btn" style="height:28px;padding:0 11px;border-radius:8px;font-size:11.5px;font-weight:700;background:var(--accent-soft);border:1px solid rgba(142,116,229,0.28);color:var(--accent);cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
             <svg id="apk-side-check-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
             <span id="apk-side-check-txt">Update</span>
@@ -711,7 +711,7 @@ function buildSidePanel() {
         } else {
           updatePendingType = null;
           if (sideVerTag) {
-            const nat = data.currentNativeVersionCode || 56;
+            const nat = data.currentNativeVersionCode || 57;
             const web = data.currentWebVersion || '';
             sideVerTag.textContent = web ? `v1.0.${nat} • w${web}` : `v1.0.${nat}`;
             sideVerTag.style.background = 'rgba(124,58,237,0.18)';
@@ -1528,11 +1528,7 @@ function animateVisibleCards(root) {
 }
 
 function attachPullToRefresh() {
-  const refBtn = document.getElementById('refetch-btn') ||
-    document.getElementById('videos-refetch-btn') ||
-    document.getElementById('notes-refetch-btn') ||
-    document.getElementById('tests-refetch-btn');
-  if (!refBtn || document.getElementById('apk-ptr-disc')) return;
+  if (document.getElementById('apk-ptr-disc') || document.body.classList.contains('apk-is-auth')) return;
 
   const disc = document.createElement('div');
   disc.id = 'apk-ptr-disc';
@@ -1550,22 +1546,66 @@ function attachPullToRefresh() {
   let pulling = false;
   let refreshing = false;
   let pullDist = 0;
+  const TRIGGER_DIST = 46;
 
-  const getScrollTop = () => (
-    window.pageYOffset ||
-    document.documentElement.scrollTop ||
-    document.body.scrollTop ||
-    0
+  const getScrollTop = () => Math.max(
+    window.pageYOffset || 0,
+    document.documentElement.scrollTop || 0,
+    document.body.scrollTop || 0
   );
+
+  const hasScrolledAncestor = (target) => {
+    let el = target;
+    while (el && el !== document.body && el !== document.documentElement) {
+      try {
+        if (el.scrollTop > 2 && el.scrollHeight > el.clientHeight + 2) return true;
+      } catch {}
+      el = el.parentElement;
+    }
+    return false;
+  };
 
   const isModalActive = () => Boolean(
-    document.querySelector('.quiz-viewer-overlay:not(.hide), .pdf-modal-overlay:not(.hide), .recording-viewer-overlay:not(.hide), #apk-side-panel:not(.hide), #apk-batch-sheet')
+    document.querySelector('.quiz-viewer-overlay:not(.hide), .pdf-modal-overlay:not(.hide), .recording-viewer-overlay:not(.hide), #apk-side-panel:not(.hide), #apk-batch-sheet, #saarthi-clear-modal:not(.hide)')
   );
 
-  window.addEventListener('touchstart', (e) => {
+  const runRefreshAction = async () => {
+    if (refreshing) return;
+    refreshing = true;
+    disc.classList.add('visible', 'ready', 'spinning');
+    disc.style.transform = 'translate3d(-50%, 30px, 0)';
+    const minSpin = new Promise((r) => setTimeout(r, 650));
+    try {
+      if (typeof window.__nnlPullRefresh === 'function') {
+        await Promise.resolve(window.__nnlPullRefresh());
+      } else {
+        const refBtn = document.getElementById('refetch-btn') ||
+          document.getElementById('videos-refetch-btn') ||
+          document.getElementById('notes-refetch-btn') ||
+          document.getElementById('tests-refetch-btn');
+        if (refBtn) {
+          refBtn.click();
+        } else {
+          window.location.reload();
+          return;
+        }
+      }
+    } catch {}
+    await minSpin;
+    refreshing = false;
+    pullDist = 0;
+    disc.classList.remove('visible', 'ready', 'spinning');
+    disc.style.transform = '';
+  };
+
+  if (typeof window !== 'undefined') {
+    window.__nnlTriggerPullRefresh = runRefreshAction;
+  }
+
+  document.addEventListener('touchstart', (e) => {
     if (refreshing || e.touches.length !== 1 || isModalActive()) return;
     if (e.target.closest('#apk-companion-pet, #apk-date-picker-wrap, #apk-date-picker-bar, input, textarea, select')) return;
-    if (getScrollTop() <= 1) {
+    if (getScrollTop() <= 2 && !hasScrolledAncestor(e.target)) {
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
       pulling = true;
@@ -1573,55 +1613,46 @@ function attachPullToRefresh() {
     }
   }, { passive: true });
 
-  window.addEventListener('touchmove', (e) => {
-    if (!pulling || refreshing) return;
+  document.addEventListener('touchmove', (e) => {
+    if (!pulling || refreshing || !e.touches.length) return;
     const dx = Math.abs(e.touches[0].clientX - startX);
     const dy = e.touches[0].clientY - startY;
-    if (dy <= 16 || dy < dx * 1.8 || getScrollTop() > 1) {
+    if (dy <= 10 || dy < dx * 1.4 || getScrollTop() > 2) {
       if (pullDist > 0) {
         pullDist = 0;
         disc.classList.remove('visible', 'ready');
         disc.style.transform = '';
       }
-      if (dx > dy && dx > 12) pulling = false;
+      if (dx > dy && dx > 14) pulling = false;
       return;
     }
-    pullDist = Math.min(90, (dy - 16) * 0.42);
-    if (pullDist > 14) {
+    pullDist = Math.min(80, (dy - 10) * 0.48);
+    if (pullDist > 10) {
       disc.classList.add('visible');
-      const ready = pullDist >= 64;
+      const ready = pullDist >= TRIGGER_DIST;
       disc.classList.toggle('ready', ready);
       const arc = disc.querySelector('.apk-ptr-arc');
       if (arc) {
-        const offset = Math.max(8, 56 - (pullDist / 64) * 44);
+        const offset = Math.max(8, 56 - (pullDist / TRIGGER_DIST) * 44);
         arc.style.strokeDashoffset = offset;
       }
-      disc.style.transform = `translate3d(-50%, ${Math.round(pullDist)}px, 0) rotate(${Math.round(pullDist * 4)}deg)`;
+      disc.style.transform = `translate3d(-50%, ${Math.round(pullDist - 12)}px, 0) rotate(${Math.round(pullDist * 4)}deg)`;
     }
   }, { passive: true });
 
   const endPull = () => {
     if (!pulling) return;
     pulling = false;
-    if (pullDist >= 64 && !refreshing) {
-      refreshing = true;
-      disc.classList.add('visible', 'ready', 'spinning');
-      disc.style.transform = `translate3d(-50%, 34px, 0)`;
-      try { refBtn.click(); } catch {}
-      setTimeout(() => {
-        refreshing = false;
-        pullDist = 0;
-        disc.classList.remove('visible', 'ready', 'spinning');
-        disc.style.transform = '';
-      }, 700);
+    if (pullDist >= TRIGGER_DIST && !refreshing) {
+      runRefreshAction();
     } else {
       pullDist = 0;
       disc.classList.remove('visible', 'ready');
       disc.style.transform = '';
     }
   };
-  window.addEventListener('touchend', endPull, { passive: true });
-  window.addEventListener('touchcancel', endPull, { passive: true });
+  document.addEventListener('touchend', endPull, { passive: true });
+  document.addEventListener('touchcancel', endPull, { passive: true });
 }
 
 function promptMobileSignInModal(titleText = 'Sign In to Stream', msgText = 'Log in with your mobile number to watch video lectures.') {

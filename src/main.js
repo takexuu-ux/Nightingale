@@ -5618,7 +5618,8 @@ if (tabTests) {
   });
 }
 
-// Refetch button handler (spins ONLY the button, no screen-blocking animation)
+// Refetch button & pull-down-to-refresh handler (spins ONLY the indicator, no screen-blocking animation)
+window.__nnlPullRefresh = () => loadDashboard(true, true);
 if (refetchBtn) {
   refetchBtn.addEventListener('click', () => {
     refetchBtn.classList.add('spinning');
@@ -6405,11 +6406,11 @@ function openRecordingPlayer(recording) {
               const payload = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
               const code = Number(payload?.error?.code || payload?.code || 0);
               const msg = String(payload?.error?.message || payload?.message || '');
-              if (code === 2127 || code === 2031 || msg.toLowerCase().includes('mobile app')) {
+              if (code === 2123 || code === 2127 || code === 2031 || msg.toLowerCase().includes('mobile app')) {
                 window.removeEventListener('message', onIframeMsg);
                 iframe.remove();
                 if (noUrlEl) {
-                  noUrlEl.innerHTML = `<p style="font-weight:700;color:var(--text-primary);margin:0 0 6px;">NNL ONE App Required (${code || 2127})</p><p style="font-size:12.5px;color:var(--text-secondary);margin:0;">NNL locks this batch video to the official Play Store NNL ONE app. Syllabus videos under Videos, Notes &amp; Tests still work directly here.</p>`;
+                  noUrlEl.innerHTML = `<p style="font-weight:700;color:var(--text-primary);margin:0 0 6px;">NNL ONE App Required (${code || 2123})</p><p style="font-size:12.5px;color:var(--text-secondary);margin:0;">NNL locks this video on its server to the official Play Store NNL ONE app. Notes, Tests, PYQs &amp; Study Hub still work here.</p>`;
                   noUrlEl.classList.remove('hide');
                 }
               }

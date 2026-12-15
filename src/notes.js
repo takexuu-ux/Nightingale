@@ -306,16 +306,21 @@ function initUserHeader() {
     if (rb104LangBtn && rb104LangBtn.parentElement) rb104LangBtn.parentElement.style.display = 'none';
   }
 
+  const triggerNotesPullRefresh = () => {
+    const batchId = getBatchIdForBatch(activeBatch);
+    sessionStorage.removeItem(`nnl_notes_cache_v5_${batchId}`);
+    subjectNotesMap.clear();
+    return Promise.all([
+      loadNotesRepository(true),
+      triggerBatch104Sync(true)
+    ]);
+  };
+  window.__nnlPullRefresh = triggerNotesPullRefresh;
+
   if (notesRefetchBtn) {
     notesRefetchBtn.addEventListener('click', () => {
       notesRefetchBtn.classList.add('spinning');
-      const batchId = getBatchIdForBatch(activeBatch);
-      sessionStorage.removeItem(`nnl_notes_cache_v5_${batchId}`);
-      subjectNotesMap.clear();
-      Promise.all([
-        loadNotesRepository(true),
-        triggerBatch104Sync(true)
-      ]).finally(() => {
+      triggerNotesPullRefresh().finally(() => {
         setTimeout(() => notesRefetchBtn.classList.remove('spinning'), 600);
       });
     });

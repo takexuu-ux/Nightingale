@@ -965,13 +965,27 @@ function switchSavedTab(target) {
   else if (target === 'tests') renderSavedTests();
 }
 
-const searchToggleBtn = document.getElementById('btn-toggle-saved-search');
+const searchToggleBtn = document.getElementById('saved-search-toggle') || document.getElementById('btn-toggle-saved-search');
 const searchBox = document.getElementById('saved-search-box');
-searchToggleBtn?.addEventListener('click', () => {
-  if (searchBox) {
-    searchBox.classList.toggle('active');
-  }
-  searchInput?.focus();
+const searchCloseBtn = document.getElementById('saved-search-close');
+const savedHeroBar = document.querySelector('.notes-hero-bar');
+
+searchToggleBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const isOpen = searchBox?.classList.toggle('search-open');
+  savedHeroBar?.classList.toggle('search-active', Boolean(isOpen));
+  if (isOpen) searchInput?.focus();
+});
+
+searchCloseBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  searchBox?.classList.remove('search-open');
+  savedHeroBar?.classList.remove('search-active');
+  searchQuery = '';
+  if (searchInput) searchInput.value = '';
+  if (activeSavedTab === 'lectures') renderSavedLectures();
+  else if (activeSavedTab === 'notes') renderSavedNotes();
+  else if (activeSavedTab === 'tests') renderSavedTests();
 });
 
 document.querySelectorAll('.saved-mode-tab').forEach(btn => {

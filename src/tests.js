@@ -190,6 +190,8 @@ function initHeaderAndDropdown() {
     if (rb104Btn && rb104Btn.parentElement) rb104Btn.parentElement.style.display = 'none';
   }
 
+  window.__nnlPullRefresh = () => triggerBatch104TestsSync(true);
+
   const refetchBtn = document.getElementById('tests-refetch-btn');
   if (refetchBtn) {
     refetchBtn.addEventListener('click', () => {

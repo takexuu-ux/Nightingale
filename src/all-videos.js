@@ -408,20 +408,24 @@ function initHeaderAndSettings() {
   document.getElementById('tab-notes')?.addEventListener('click', () => { window.location.href = '/notes.html'; });
   document.getElementById('tab-tests')?.addEventListener('click', () => { window.location.href = '/tests.html'; });
 
+  const triggerVideosPullRefresh = () => (
+    videoSectionMode === 'rb103'
+      ? syncBatchLive(103, { force: true }).then(u => {
+          batch103State = u;
+          renderCurrentCatalog();
+        })
+      : (currentOpenSubject ? fetchSubjectVideosOnDemand(currentOpenSubject, true).then(vids => {
+          currentOpenSubject.videos = vids;
+          renderSubjectLecturesList();
+        }) : Promise.resolve(renderCurrentCatalog()))
+  );
+  window.__nnlPullRefresh = triggerVideosPullRefresh;
+
   const refetchBtn = document.getElementById('videos-refetch-btn');
   if (refetchBtn) {
     refetchBtn.addEventListener('click', () => {
       refetchBtn.classList.add('spinning');
-      const task = videoSectionMode === 'rb103'
-        ? syncBatchLive(103, { force: true }).then(u => {
-            batch103State = u;
-            renderCurrentCatalog();
-          })
-        : (currentOpenSubject ? fetchSubjectVideosOnDemand(currentOpenSubject, true).then(vids => {
-            currentOpenSubject.videos = vids;
-            renderSubjectLecturesList();
-          }) : Promise.resolve(renderCurrentCatalog()));
-      Promise.resolve(task).finally(() => setTimeout(() => refetchBtn.classList.remove('spinning'), 600));
+      Promise.resolve(triggerVideosPullRefresh()).finally(() => setTimeout(() => refetchBtn.classList.remove('spinning'), 600));
     });
   }
 
@@ -907,6 +911,11 @@ async function openSubjectPage(subject) {
 
   subjectsCatalogView?.classList.add('hide');
   subjectDetailView?.classList.remove('hide');
+  const sdBox = document.getElementById('sd-search-box');
+  if (sdBox) sdBox.classList.add('hide');
+  if (lectureSearchInput) lectureSearchInput.value = '';
+  lectureFilterQuery = '';
+
   window.scrollTo({ top: 0, behavior: 'smooth' });
 
   // Sync Option Button visibility cleanly
@@ -1015,13 +1024,29 @@ function renderSubjectLecturesList() {
   });
 
   if (topicFiltersBar) {
-    if (topics.length > 1) {
+    const topicSelect = document.getElementById('subject-topic-select');
+    if (topics.length > 1 && topicSelect) {
       topicFiltersBar.style.display = 'flex';
-      topicFiltersBar.innerHTML = `
-        <button class="filter-chip vid-topic-chip ${activeTopicFilter === 'ALL' ? 'active' : ''}" data-topic="ALL" style="font-size:0.72rem;padding:0.32rem 0.72rem;">All Topics (${videos.length})</button>
+      topicSelect.innerHTML = `
+        <option value="ALL">All Topics (${videos.length})</option>
         ${topics.map(t => {
           const cnt = videos.filter(x => (x.topic || 'Lectures').trim() === t).length;
-          return `<button class="filter-chip vid-topic-chip ${activeTopicFilter === t ? 'active' : ''}" data-topic="${escapeHtml(t)}" style="font-size:0.72rem;padding:0.32rem 0.72rem;">${escapeHtml(t)} (${cnt})</button>`;
+          const safeVal = escapeHtml(t);
+          return `<option value="${safeVal}" ${activeTopicFilter === t ? 'selected' : ''}>${safeVal} (${cnt})</option>`;
+        }).join('')}
+      `;
+      topicSelect.value = activeTopicFilter || 'ALL';
+      topicSelect.onchange = () => {
+        activeTopicFilter = topicSelect.value || 'ALL';
+        renderSubjectLecturesList();
+      };
+    } else if (topics.length > 1) {
+      topicFiltersBar.style.display = 'flex';
+      topicFiltersBar.innerHTML = `
+        <button class="filter-chip vid-topic-chip ${activeTopicFilter === 'ALL' ? 'active' : ''}" data-topic="ALL" style="font-size:11px;padding:4px 9px;">All Topics (${videos.length})</button>
+        ${topics.map(t => {
+          const cnt = videos.filter(x => (x.topic || 'Lectures').trim() === t).length;
+          return `<button class="filter-chip vid-topic-chip ${activeTopicFilter === t ? 'active' : ''}" data-topic="${escapeHtml(t)}" style="font-size:11px;padding:4px 9px;">${escapeHtml(t)} (${cnt})</button>`;
         }).join('')}
       `;
       topicFiltersBar.querySelectorAll('.vid-topic-chip').forEach(btn => {
@@ -1039,12 +1064,12 @@ function renderSubjectLecturesList() {
   if (impBar) {
     const impOpts = [
       { id: 'ALL', label: 'All' },
-      { id: 'very_important', label: 'Very Important' },
+      { id: 'very_important', label: 'Very Imp' },
       { id: 'important', label: 'Important' },
       { id: 'is_new', label: 'New' }
     ];
     impBar.innerHTML = impOpts.map(o =>
-      `<button type="button" class="filter-chip vid-imp-chip ${activeImportanceFilter === o.id ? 'active' : ''}" data-imp="${o.id}" style="font-size:11.5px;padding:4px 11px;white-space:nowrap;">${o.label}</button>`
+      `<button type="button" class="filter-chip vid-imp-chip ${activeImportanceFilter === o.id ? 'active' : ''}" data-imp="${o.id}">${o.label}</button>`
     ).join('');
     impBar.querySelectorAll('.vid-imp-chip').forEach(btn => {
       btn.addEventListener('click', async () => {
@@ -1616,14 +1641,14 @@ async function openRecordingPlayer(recording) {
             const payload = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
             const code = Number(payload?.error?.code || payload?.code || 0);
             const msg = String(payload?.error?.message || payload?.message || '');
-            if (code === 2127 || code === 2031 || msg.toLowerCase().includes('mobile app')) {
+            if (code === 2123 || code === 2127 || code === 2031 || msg.toLowerCase().includes('mobile app')) {
               window.removeEventListener('message', onIframeMsg);
               if (noUrlEl) {
                 const errTitle = document.getElementById('recording-error-title');
                 const errDesc = document.getElementById('recording-error-desc');
                 const cancelBtn = document.getElementById('recording-cancel-btn');
-                if (errTitle) errTitle.textContent = `NNL ONE App Required (${code || 2127})`;
-                if (errDesc) errDesc.textContent = 'NNL locks this batch video to the official Play Store NNL ONE app. All Videos syllabus lectures, notes & tests still work here.';
+                if (errTitle) errTitle.textContent = `NNL ONE App Required (${code || 2123})`;
+                if (errDesc) errDesc.textContent = 'NNL locks this video on its server to the official Play Store NNL ONE app. All Notes, Tests, PYQs & Study Hub features still work here.';
                 if (cancelBtn) {
                   cancelBtn.classList.remove('hide');
                   cancelBtn.onclick = () => viewer.classList.add('hide');
@@ -1836,6 +1861,21 @@ document.addEventListener('DOMContentLoaded', () => {
   lectureSearchInput?.addEventListener('input', (e) => {
     lectureFilterQuery = e.target.value;
     renderSubjectLecturesList();
+  });
+
+  document.getElementById('detail-search-toggle')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const sdBox = document.getElementById('sd-search-box');
+    if (!sdBox) return;
+    const willOpen = sdBox.classList.contains('hide');
+    sdBox.classList.toggle('hide', !willOpen);
+    if (willOpen) {
+      lectureSearchInput?.focus();
+    } else {
+      lectureFilterQuery = '';
+      if (lectureSearchInput) lectureSearchInput.value = '';
+      renderSubjectLecturesList();
+    }
   });
 
   window.__nnlHandleBackPressed = () => {
