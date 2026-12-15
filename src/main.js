@@ -3496,10 +3496,11 @@ function renderHomeDateCalendar(poolClasses, isLoading = false) {
       if (emptyState) {
         emptyState.classList.remove('hide');
         const isGuestViewer = !getRealAccessToken();
+        emptyState.classList.toggle('apk-guest-compact', isGuestViewer);
         const emptyTitle = emptyState.querySelector('.apk-empty-title');
         if (emptyTitle) {
           emptyTitle.textContent = isGuestViewer
-            ? 'Log in with mobile number to watch classes & videos'
+            ? 'Sign in with mobile number for live classes'
             : (isToday ? 'No classes scheduled for today' : `No lectures scheduled on ${dayNames[targetDate.getDay()]}, ${targetDate.getDate()} ${monthNames[targetDate.getMonth()]}`);
         }
         let guestBtn = emptyState.querySelector('.apk-guest-login-btn');
@@ -3508,8 +3509,7 @@ function renderHomeDateCalendar(poolClasses, isLoading = false) {
             guestBtn = document.createElement('button');
             guestBtn.type = 'button';
             guestBtn.className = 'btn btn-primary apk-guest-login-btn';
-            guestBtn.style.cssText = 'margin-top:10px;padding:9px 18px;border-radius:11px;font-size:12.5px;font-weight:700;cursor:pointer;';
-            guestBtn.textContent = 'Log in to Watch Classes';
+            guestBtn.textContent = 'Sign In';
             guestBtn.addEventListener('click', () => {
               if (typeof window.__nnlGoToMobileLogin === 'function') {
                 window.__nnlGoToMobileLogin();
@@ -3518,6 +3518,8 @@ function renderHomeDateCalendar(poolClasses, isLoading = false) {
               }
             });
             emptyState.appendChild(guestBtn);
+          } else {
+            guestBtn.textContent = 'Sign In';
           }
           guestBtn.style.display = 'inline-flex';
         } else if (guestBtn) {
@@ -3836,10 +3838,11 @@ async function resumeLecture(recId, btnEl) {
       btnEl.disabled = false;
       btnEl.innerHTML = '<svg width="11" height="11" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><span>Resume</span>';
     }
-    const wantLogin = typeof window.showCustomConfirm === 'function'
-      ? await window.showCustomConfirm('Log in with your registered mobile number to stream this video lecture.', 'Mobile Login Required', 'Log in Now')
-      : true;
-    if (wantLogin) window.__nnlGoToMobileLogin?.();
+    if (typeof window.__nnlPromptSignIn === 'function') {
+      await window.__nnlPromptSignIn('Sign In to Resume', 'Log in with your mobile number to stream this video lecture.');
+    } else {
+      window.__nnlGoToMobileLogin?.();
+    }
     return;
   }
 
@@ -4553,14 +4556,11 @@ async function handleJoinClassroomClick(e) {
 
   const token = getRealAccessToken();
   if (!token) {
-    const goLogin = typeof window.showCustomConfirm === 'function'
-      ? await window.showCustomConfirm(
-          'Live classes and video lectures require signing in with your registered mobile number and OTP.',
-          'Log in to Watch Classes',
-          'Log in Now'
-        )
-      : true;
-    if (goLogin) window.__nnlGoToMobileLogin?.();
+    if (typeof window.__nnlPromptSignIn === 'function') {
+      await window.__nnlPromptSignIn('Sign In to Watch Classes', 'Log in with your registered mobile number to join live classes.');
+    } else {
+      window.__nnlGoToMobileLogin?.();
+    }
     return;
   }
 
@@ -5041,29 +5041,43 @@ function initOtpBoxes() {
     }, isApkShell ? 320 : 550);
   }
 
-  // Universal Full-OTP distributor (Handles paste, clipboard, SMS auto-fetch & multi-char autofill)
+  // Universal Full-OTP distributor (Handles paste, Samsung keyboard strip, SMS auto-fetch & multi-char autofill)
   function fillFullOtp(text) {
     if (!text) return;
     const digits = String(text).replace(/\D/g, '').slice(0, 6);
     if (!digits) return;
 
-    digits.split('').forEach((d, i) => {
-      if (boxes[i]) {
-        boxes[i].value = d;
-        boxes[i].style.setProperty('--i', i);
-        boxes[i].classList.remove('filled');
-        void boxes[i].offsetWidth; // force reflow so animation initializes fresh
-        boxes[i].classList.add('filled');
-      }
-    });
+    const applyDigitVisuals = () => {
+      digits.split('').forEach((d, i) => {
+        if (boxes[i]) {
+          boxes[i].value = d;
+          boxes[i].style.setProperty('--i', i);
+          try { boxes[i].setSelectionRange(0, 0); } catch (_) {}
+          boxes[i].classList.remove('filled');
+        }
+      });
+      const container = document.getElementById('otp-boxes-container');
+      if (container) void container.offsetWidth;
+      digits.split('').forEach((_, i) => {
+        if (boxes[i]) {
+          void boxes[i].offsetWidth;
+          boxes[i].classList.add('filled');
+        }
+      });
+    };
+
+    applyDigitVisuals();
+    // Re-sync after Samsung Keyboard / Chromium autofill paint cycle so box 0 always animates identically
+    requestAnimationFrame(() => applyDigitVisuals());
 
     const fullVal = syncOtpValue();
     if (digits.length === 6) {
-      boxes.forEach(b => {
+      boxes.forEach((b) => {
+        try { b.setSelectionRange(0, 0); } catch (_) {}
         b.blur();
       });
       setTimeout(() => {
-        boxes.forEach(b => b.blur());
+        boxes.forEach((b) => b.blur());
         if (document.activeElement && document.activeElement.blur) {
           document.activeElement.blur();
         }
@@ -5083,6 +5097,24 @@ function initOtpBoxes() {
 
   // Expose global SMS Auto-Fetch receiver for Android Bridge & WebOTP
   window.__nnlReceiveSmsOtp = fillFullOtp;
+
+  const autoOtpCheckbox = document.getElementById('auto-otp-checkbox');
+  const readAutoOtpPref = () => {
+    try { return localStorage.getItem('nnl_auto_otp_login') !== 'false'; } catch { return true; }
+  };
+  window.__nnlAutoOtpEnabled = readAutoOtpPref();
+  if (autoOtpCheckbox) {
+    autoOtpCheckbox.checked = window.__nnlAutoOtpEnabled;
+    autoOtpCheckbox.addEventListener('change', () => {
+      window.__nnlAutoOtpEnabled = Boolean(autoOtpCheckbox.checked);
+      try { localStorage.setItem('nnl_auto_otp_login', window.__nnlAutoOtpEnabled ? 'true' : 'false'); } catch {}
+      if (window.__nnlAutoOtpEnabled && window.AndroidAuthBridge?.requestSmsPermission) {
+        try { window.AndroidAuthBridge.requestSmsPermission(); } catch (_) {}
+      } else if (!window.__nnlAutoOtpEnabled && window.AndroidAuthBridge?.stopSmsOtpListener) {
+        try { window.AndroidAuthBridge.stopSmsOtpListener(); } catch (_) {}
+      }
+    });
+  }
 
   boxes.forEach((box, index) => {
     box.style.setProperty('--i', index);
@@ -5173,9 +5205,9 @@ function initOtpBoxes() {
     });
   }
 
-  // Modern W3C WebOTP API: automatically catches SMS verification codes on Android
+  // Modern W3C WebOTP + Native Android SMS Auto-Login (respects user toggle)
   function startWebOtpAutoFetch() {
-    // Proactively request SMS permissions via AndroidAuthBridge if running in native APK
+    if (window.__nnlAutoOtpEnabled === false) return;
     try {
       if (window.AndroidAuthBridge && typeof window.AndroidAuthBridge.requestSmsPermission === 'function') {
         window.AndroidAuthBridge.requestSmsPermission();

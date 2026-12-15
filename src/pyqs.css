@@ -2,31 +2,31 @@
 /* Neutral dark charcoal-grey gradients & crisp readable typography */
 
 :root {
-  --pyq-bg-surface: linear-gradient(180deg, #181a1f 0%, #121418 100%);
-  --pyq-bg-card: linear-gradient(180deg, #1f2228 0%, #181a1f 100%);
-  --pyq-bg-inner: #131519;
-  --pyq-border: rgba(255, 255, 255, 0.09);
-  --pyq-border-active: #38bdf8;
-  --pyq-text-primary: #f3f4f6;
-  --pyq-text-secondary: #d1d5db;
-  --pyq-text-muted: #9ca3af;
-  --pyq-accent: #38bdf8;
-  --pyq-accent-text: #7dd3fc;
-  --pyq-accent-bg: rgba(56, 189, 248, 0.14);
+  --pyq-bg-surface: rgba(18, 15, 32, 0.72);
+  --pyq-bg-card: rgba(29, 24, 52, 0.78);
+  --pyq-bg-inner: rgba(18, 15, 34, 0.65);
+  --pyq-border: rgba(167, 139, 250, 0.16);
+  --pyq-border-active: #8E74E5;
+  --pyq-text-primary: #F5F3FF;
+  --pyq-text-secondary: #D4CEEE;
+  --pyq-text-muted: #9F95C4;
+  --pyq-accent: #8E74E5;
+  --pyq-accent-text: #C4B5FD;
+  --pyq-accent-bg: rgba(142, 116, 229, 0.16);
 }
 
 html[data-theme="light"] {
-  --pyq-bg-surface: #f8fafc;
-  --pyq-bg-card: #ffffff;
-  --pyq-bg-inner: #f1f5f9;
-  --pyq-border: #e2e8f0;
-  --pyq-border-active: #0284c7;
-  --pyq-text-primary: #0f172a;
-  --pyq-text-secondary: #334155;
-  --pyq-text-muted: #64748b;
-  --pyq-accent: #0284c7;
-  --pyq-accent-text: #0369a1;
-  --pyq-accent-bg: rgba(2, 132, 199, 0.1);
+  --pyq-bg-surface: rgba(255, 255, 255, 0.86);
+  --pyq-bg-card: rgba(255, 255, 255, 0.90);
+  --pyq-bg-inner: #F4F0FC;
+  --pyq-border: rgba(108, 79, 214, 0.14);
+  --pyq-border-active: #6C4FD6;
+  --pyq-text-primary: #1E1B4B;
+  --pyq-text-secondary: #433D66;
+  --pyq-text-muted: #726A94;
+  --pyq-accent: #6C4FD6;
+  --pyq-accent-text: #5B3DC4;
+  --pyq-accent-bg: rgba(108, 79, 214, 0.10);
 }
 
 .pyq-portal-container {
@@ -94,59 +94,67 @@ html[data-theme="light"] {
   text-overflow: ellipsis;
 }
 
-/* Subject Selector - Wraps cleanly so all 4 subjects are always visible */
+/* Subject Selector - Compact slim pills fitting neatly without oversized blocks */
 .pyq-subject-selector {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 2px 0 10px 0;
-  margin-bottom: 12px;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 0 8px 0;
+  margin-bottom: 8px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
 
 .pyq-sub-chip {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   text-align: center;
-  padding: 10px 16px;
-  border-radius: 10px;
+  padding: 6px 13px;
+  height: 32px;
+  border-radius: 999px;
   background: var(--pyq-bg-card);
   border: 1px solid var(--pyq-border);
   color: var(--pyq-text-secondary);
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.18s ease;
   user-select: none;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 @media (max-width: 640px) {
   .pyq-subject-selector {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
   }
   .pyq-sub-chip {
-    padding: 10px 8px;
-    font-size: 13px;
+    padding: 6px 12px;
+    height: 31px;
+    font-size: 12px;
   }
   .pyq-topic-header {
     padding: 14px !important;
   }
   .pyq-topic-title {
-    font-size: 16.5px !important;
+    font-size: 15.5px !important;
   }
   .pyq-concept-item {
     flex-direction: column !important;
     align-items: flex-start !important;
     gap: 4px !important;
-    font-size: 13.5px !important;
-    padding: 8px 10px !important;
+    font-size: 13px !important;
+    padding: 7px 10px !important;
   }
   .pyq-q-badge {
-    font-size: 12px !important;
+    font-size: 11.5px !important;
   }
   .pyq-q-text {
-    font-size: 14px !important;
+    font-size: 13.5px !important;
   }
   .pyq-papers-grid {
     grid-template-columns: 1fr !important;
@@ -155,8 +163,8 @@ html[data-theme="light"] {
     padding: 14px 12px !important;
   }
   .concept-body {
-    font-size: 14.5px !important;
-    line-height: 1.65 !important;
+    font-size: 14px !important;
+    line-height: 1.62 !important;
   }
 }
 
@@ -166,9 +174,10 @@ html[data-theme="light"] {
 }
 
 .pyq-sub-chip.active {
-  background: var(--pyq-accent);
-  border-color: var(--pyq-accent);
-  color: #0f172a !important;
+  background: linear-gradient(135deg, #6C4FD6 0%, #8E74E5 100%);
+  border-color: transparent;
+  color: #ffffff !important;
+  box-shadow: 0 3px 10px rgba(108, 79, 214, 0.28);
 }
 
 html[data-theme="light"] .pyq-sub-chip.active {
@@ -182,19 +191,19 @@ html[data-theme="light"] .pyq-sub-chip.active {
   border: 1px solid var(--pyq-border);
   border-radius: 10px;
   padding: 3px;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
   gap: 4px;
 }
 
 .pyq-mode-btn {
   flex: 1;
   text-align: center;
-  padding: 10px 14px;
-  border-radius: 8px;
+  padding: 7px 10px;
+  border-radius: 7px;
   border: none;
   background: transparent;
   color: var(--pyq-text-muted);
-  font-size: 14.5px;
+  font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.18s ease;
@@ -482,13 +491,13 @@ html[data-theme="light"] .btn-toggle-answer {
 .btn-toggle-answer:hover {
   background: var(--pyq-accent);
   border-color: var(--pyq-accent);
-  color: #0f172a;
+  color: #ffffff;
 }
 
 .pyq-topic-card.expanded .btn-toggle-answer {
   background: var(--pyq-accent);
   border-color: var(--pyq-accent);
-  color: #0f172a;
+  color: #ffffff;
 }
 
 /* Written Exam Model Answer Container */

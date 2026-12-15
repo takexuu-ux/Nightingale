@@ -6,6 +6,7 @@ import { MASTER_NOTES_BY_SUBJECT } from './data/allSubjectsNotes.js';
 import { ALL_VIDEO_SUBJECTS, PRESEEDED_VIDEOS_BY_SUBJECT, ALL_VIDEOS_TOTALS } from './data/allVideosCatalog.js';
 import { BATCH_103_SUBJECTS } from './data/batch103HinglishData.js';
 import { getRealAccessToken, clearGuestFlags } from './utils/authSession.js';
+import { fetchVideoChapters, fetchTopicVideosByImportance, toggleBookmarkItem } from './services/nnl172Service.js';
 import { getBatchBaselineState, syncBatchLive, getBatchIdFromName, fetchWithAutoAuth, fetchFreshVdoCipherOtp, fetchOfflineVdoCipherOtp, hydrateAndroidAuthSession } from './utils/batch104Sync.js';
 import { IS_HINGLISH_APK, getPdfPreviewSrc } from './config/appMode.js';
 import {
@@ -72,6 +73,7 @@ let activeCategoryFilter = 'ALL';
 let searchQuery = '';
 let lectureFilterQuery = '';
 let activeTopicFilter = 'ALL';
+let activeImportanceFilter = 'ALL'; // 'ALL' | 'very_important' | 'important' | 'is_new'
 let currentOpenSubject = null; // { id, title, faculty, category, videoCount, isBatch103, videos }
 let batch103State = getBatchBaselineState(getBatchIdFromName(activeBatch));
 const loadedVideosBySubjectId = new Map();
@@ -1033,9 +1035,52 @@ function renderSubjectLecturesList() {
     }
   }
 
+  const impBar = document.getElementById('subject-importance-filters');
+  if (impBar) {
+    const impOpts = [
+      { id: 'ALL', label: 'All' },
+      { id: 'very_important', label: 'Very Important' },
+      { id: 'important', label: 'Important' },
+      { id: 'is_new', label: 'New' }
+    ];
+    impBar.innerHTML = impOpts.map(o =>
+      `<button type="button" class="filter-chip vid-imp-chip ${activeImportanceFilter === o.id ? 'active' : ''}" data-imp="${o.id}" style="font-size:11.5px;padding:4px 11px;white-space:nowrap;">${o.label}</button>`
+    ).join('');
+    impBar.querySelectorAll('.vid-imp-chip').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        activeImportanceFilter = btn.getAttribute('data-imp') || 'ALL';
+        if (activeImportanceFilter !== 'ALL' && currentOpenSubject?.id && getRealAccessToken()) {
+          try {
+            const res = await fetchTopicVideosByImportance({
+              subjectId: currentOpenSubject.id,
+              veryImportant: activeImportanceFilter === 'very_important',
+              important: activeImportanceFilter === 'important',
+              isNew: activeImportanceFilter === 'is_new'
+            });
+            if (res.ok && res.items.length) {
+              const matchIds = new Set(res.items.map(it => String(it.id || it.topic_id || '')));
+              currentOpenSubject._serverImpIds = matchIds;
+            }
+          } catch {}
+        }
+        renderSubjectLecturesList();
+      });
+    });
+  }
+
   const q = lectureFilterQuery.trim().toLowerCase();
   const filtered = videos.filter(v => {
     if (activeTopicFilter !== 'ALL' && (v.topic || 'Lectures').trim() !== activeTopicFilter) return false;
+    if (activeImportanceFilter === 'very_important') {
+      const hit = Boolean(v.is_very_important || v.very_important || currentOpenSubject?._serverImpIds?.has(String(v.topic_id || v.id)));
+      if (!hit && videos.some(x => x.is_very_important || x.very_important)) return false;
+    } else if (activeImportanceFilter === 'important') {
+      const hit = Boolean(v.is_important || v.important || v.is_very_important || currentOpenSubject?._serverImpIds?.has(String(v.topic_id || v.id)));
+      if (!hit && videos.some(x => x.is_important || x.important)) return false;
+    } else if (activeImportanceFilter === 'is_new') {
+      const hit = Boolean(v.is_new);
+      if (!hit && videos.some(x => x.is_new)) return false;
+    }
     if (q) {
       const hay = `${v.title} ${v.topic} ${v.instructor}`.toLowerCase();
       if (!hay.includes(q)) return false;
@@ -1507,17 +1552,32 @@ async function openRecordingPlayer(recording) {
   const activeToken = getRealAccessToken();
   if (!activeToken && !recording.videoUrl) {
     loader.remove();
+    const hasExtras = Boolean(recording.notePdfUrl || recording.testId);
+    if (!hasExtras && typeof window.__nnlPromptSignIn === 'function') {
+      viewerModal.classList.add('hide');
+      document.body.classList.remove('modal-open');
+      await window.__nnlPromptSignIn('Sign In to Watch Video', 'Log in with your mobile number to stream this video lecture.');
+      return;
+    }
     if (noUrlEl) {
       const errTitle = document.getElementById('recording-error-title');
       const errDesc = document.getElementById('recording-error-desc');
-      if (errTitle) errTitle.textContent = 'Log in to Watch Video';
+      const cancelBtn = document.getElementById('recording-cancel-btn');
+      if (errTitle) errTitle.textContent = 'Mobile Sign-In Required';
       if (errDesc) {
         errDesc.innerHTML = recording.notePdfUrl
-          ? `Log in with your mobile number to play this class.<br><span style="color:var(--text-secondary);font-weight:500;">Study notes stay available below:</span>`
-          : 'Log in with your mobile number to watch classes and videos.';
+          ? `Log in with your mobile number to play this video.<br><span style="color:var(--text-secondary);font-weight:500;">Study notes stay available below:</span>`
+          : 'Log in with your mobile number to stream this lecture.';
+      }
+      if (cancelBtn) {
+        cancelBtn.classList.remove('hide');
+        cancelBtn.onclick = () => {
+          viewerModal.classList.add('hide');
+          document.body.classList.remove('modal-open');
+        };
       }
       if (retryBtn) {
-        retryBtn.textContent = 'Log in with Number';
+        retryBtn.textContent = 'Log out & Sign in';
         retryBtn.style.display = 'inline-flex';
         retryBtn.onclick = () => {
           clearGuestFlags();
@@ -1549,6 +1609,41 @@ async function openRecordingPlayer(recording) {
         iframe.setAttribute('allowfullscreen', 'true');
         iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
         bodyEl.appendChild(iframe);
+
+        // Load Video Chapters (1.172 videocipher_chapters) + Server Bookmark button
+        const chBar = document.getElementById('recording-chapters-bar');
+        if (chBar) {
+          chBar.classList.add('hide');
+          chBar.innerHTML = '';
+          fetchVideoChapters(recId, { isBatch }).then(chapters => {
+            if (!Array.isArray(chapters) || !chapters.length) return;
+            const fmtT = (sec) => {
+              const s = Math.max(0, Math.floor(Number(sec) || 0));
+              const m = Math.floor(s / 60);
+              const r = s % 60;
+              return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+            };
+            chBar.innerHTML = `<span style="font-size:10.5px;font-weight:800;color:var(--text-muted);text-transform:uppercase;flex-shrink:0;">Chapters</span>` +
+              chapters.map(ch => {
+                const startSec = ch.start_time ?? ch.start ?? ch.timestamp ?? 0;
+                const label = ch.title || ch.name || ch.chapter || `Topic @ ${fmtT(startSec)}`;
+                return `<button type="button" class="filter-chip" data-start="${Number(startSec) || 0}" style="font-size:11px;padding:3px 9px;white-space:nowrap;flex-shrink:0;">${fmtT(startSec)} • ${escapeHtml(label)}</button>`;
+              }).join('');
+            chBar.classList.remove('hide');
+          }).catch(() => {});
+        }
+        const bmBtn = document.getElementById('recording-bookmark-btn');
+        if (bmBtn) {
+          let bookmarked = Boolean(isLectureSaved(recId));
+          bmBtn.style.display = 'inline-flex';
+          bmBtn.style.color = bookmarked ? '#A78BFA' : '';
+          bmBtn.onclick = async () => {
+            bookmarked = !bookmarked;
+            bmBtn.style.color = bookmarked ? '#A78BFA' : '';
+            toggleSavedLecture({ id: recId, title: recording.title, instructor: recording.instructor, subject: currentOpenSubject?.title || '' });
+            await toggleBookmarkItem(isBatch ? 'batch_video' : 'video', recId, bookmarked).catch(() => {});
+          };
+        }
         return;
       }
     } catch (err) {

@@ -28,7 +28,8 @@ export default defineConfig(({ mode }) => ({
         tests: './tests.html',
         saved: './saved.html',
         saarthi: './saarthi.html',
-        pyqs: './pyqs.html'
+        pyqs: './pyqs.html',
+        explore: './explore.html'
       }
     }
   },

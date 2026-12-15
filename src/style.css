@@ -739,21 +739,22 @@ textarea,
   padding: 0 !important;
 }
 
-/* Zero out browser autofill background glitch and selection highlight */
-.otp-box:-webkit-autofill,
-.otp-box:-webkit-autofill:hover,
-.otp-box:-webkit-autofill:focus,
-.otp-box:-webkit-autofill:active {
+/* Zero out browser autofill background glitch without breaking filled/focused laser border */
+.otp-box:not(.filled):not(:focus):-webkit-autofill {
   -webkit-box-shadow: 0 0 0 1000px #1A132F inset !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+  caret-color: #34D399 !important;
+  transition: background-color 50000s ease-in-out 0s !important;
+}
+
+.otp-box.filled:-webkit-autofill,
+.otp-boxes-container.running-glow .otp-box:-webkit-autofill {
   -webkit-text-fill-color: #34D399 !important;
   caret-color: #34D399 !important;
   transition: background-color 50000s ease-in-out 0s !important;
 }
 
-[data-theme="light"] .otp-box:-webkit-autofill,
-[data-theme="light"] .otp-box:-webkit-autofill:hover,
-[data-theme="light"] .otp-box:-webkit-autofill:focus,
-[data-theme="light"] .otp-box:-webkit-autofill:active {
+[data-theme="light"] .otp-box:not(.filled):not(:focus):-webkit-autofill {
   -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset !important;
   -webkit-text-fill-color: #10B981 !important;
   caret-color: #10B981 !important;

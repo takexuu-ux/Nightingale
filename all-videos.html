@@ -13,7 +13,7 @@
         -webkit-touch-callout: none !important;
       }
       html[data-theme="light"], html[data-theme="light"] body {
-        background-color: #f6f4fa !important;
+        background-color: transparent !important;
       }
       #apk-ambient-bg {
         position: fixed !important;
@@ -26,12 +26,12 @@
         background-size: cover !important;
         background-position: center center !important;
         background-repeat: no-repeat !important;
-        z-index: -10 !important;
+        z-index: 0 !important;
         pointer-events: none !important;
         transform: translateZ(0) !important;
       }
       html[data-theme="light"] #apk-ambient-bg {
-        background-color: #f6f4fa !important;
+        background-color: transparent !important;
         background-image: url('/bg-app-wallpaper-light.jpg') !important;
         background-size: cover !important;
         background-position: center center !important;
@@ -538,8 +538,9 @@
             </div>
           </div>
 
-          <!-- Topic Filter Pills (Populated per subject) -->
-          <div id="subject-topic-filters" style="display:none; flex-wrap:wrap; gap:0.45rem; margin-bottom:1rem; padding:0.75rem 0.95rem; background:rgba(12,15,28,0.62); border:1px solid rgba(167,139,250,0.16); border-radius:14px;"></div>
+          <!-- Subject Importance & Topic Filter Pills -->
+          <div id="subject-importance-filters" style="display:flex; flex-wrap:nowrap; gap:6px; overflow-x:auto; margin-bottom:8px; padding-bottom:2px;"></div>
+          <div id="subject-topic-filters" style="display:none; flex-wrap:nowrap; gap:6px; overflow-x:auto; margin-bottom:10px; padding:6px 8px; background:var(--bg-glass); border:1px solid var(--border-subtle); border-radius:12px;"></div>
 
           <div class="sd-search-box">
             <svg class="sd-search-icon" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
@@ -560,10 +561,16 @@
             <h2 id="recording-viewer-title" style="font-family:var(--font-display);font-size:1.05rem;font-weight:700;color:var(--text-primary);margin:0;"></h2>
             <span id="recording-viewer-instructor" style="font-size:0.8rem;color:var(--text-secondary);"></span>
           </div>
-          <button id="close-recording-viewer" class="btn-close-recording" title="Close" aria-label="Close lecture viewer">
-            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-          </button>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button id="recording-bookmark-btn" type="button" class="btn-close-recording" title="Bookmark" aria-label="Bookmark lecture" style="display:none;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+            </button>
+            <button id="close-recording-viewer" class="btn-close-recording" title="Close" aria-label="Close lecture viewer">
+              <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
         </div>
+        <div id="recording-chapters-bar" class="hide" style="padding:8px 14px;border-bottom:1px solid var(--border-hairline);background:var(--bg-subtle);display:flex;align-items:center;gap:6px;overflow-x:auto;"></div>
         <div class="recording-viewer-body">
           <video id="recording-video" class="recording-video-player hide" controls preload="metadata" playsinline>
             Your browser does not support video playback.
@@ -619,7 +626,10 @@
               </div>
             </div>
 
-            <button id="recording-retry-btn" class="btn" style="display:none;">Retry</button>
+            <div class="rec-signin-action-row" style="display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px;flex-wrap:wrap;">
+              <button id="recording-cancel-btn" type="button" class="nnl-signin-btn-cancel hide">Cancel</button>
+              <button id="recording-retry-btn" type="button" class="nnl-signin-btn-primary" style="display:none;">Retry</button>
+            </div>
           </div>
         </div>
       </div>

@@ -232,8 +232,7 @@ html[data-theme="light"] #apk-ambient-bg::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 18% 25%, rgba(224, 210, 255, 0.40) 0%, rgba(240, 230, 255, 0.22) 50%, rgba(215, 230, 255, 0.30) 100%),
-              linear-gradient(135deg, rgba(235, 222, 255, 0.28) 0%, rgba(220, 230, 255, 0.18) 100%);
+  background: radial-gradient(circle at 20% 22%, rgba(255, 255, 255, 0.14) 0%, rgba(224, 212, 255, 0.08) 100%);
   pointer-events: none;
 }
 
@@ -1587,30 +1586,33 @@ body.is-logged-in .apk-hamburger-btn {
   transition: transform 0.22s var(--spring-bounce), border-color 0.22s ease, box-shadow 0.22s ease, color 0.22s ease, background-color 0.22s ease;
 }
 
-/* Zero out browser autofill background glitch and selection highlight */
-.otp-box:-webkit-autofill,
-.otp-box:-webkit-autofill:hover,
-.otp-box:-webkit-autofill:focus,
-.otp-box:-webkit-autofill:active,
-.otp-digit-box:-webkit-autofill,
-.otp-digit-box:-webkit-autofill:hover,
-.otp-digit-box:-webkit-autofill:focus,
-.otp-digit-box:-webkit-autofill:active {
+/* Zero out browser autofill background glitch without breaking filled/focused laser border */
+.otp-box:not(.filled):not(:focus):-webkit-autofill,
+.otp-digit-box:not(.filled):not(:focus):-webkit-autofill {
   -webkit-box-shadow: 0 0 0 1000px #1A132F inset !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+  caret-color: #34D399 !important;
+  transition: background-color 50000s ease-in-out 0s !important;
+}
+
+.otp-box.filled:-webkit-autofill,
+.otp-box.filled:focus:-webkit-autofill,
+.otp-boxes-container.running-glow .otp-box:-webkit-autofill {
   -webkit-text-fill-color: #34D399 !important;
   caret-color: #34D399 !important;
   transition: background-color 50000s ease-in-out 0s !important;
 }
 
-[data-theme="light"] .otp-box:-webkit-autofill,
-[data-theme="light"] .otp-box:-webkit-autofill:hover,
-[data-theme="light"] .otp-box:-webkit-autofill:focus,
-[data-theme="light"] .otp-box:-webkit-autofill:active,
-[data-theme="light"] .otp-digit-box:-webkit-autofill,
-[data-theme="light"] .otp-digit-box:-webkit-autofill:hover,
-[data-theme="light"] .otp-digit-box:-webkit-autofill:focus,
-[data-theme="light"] .otp-digit-box:-webkit-autofill:active {
+[data-theme="light"] .otp-box:not(.filled):not(:focus):-webkit-autofill,
+[data-theme="light"] .otp-digit-box:not(.filled):not(:focus):-webkit-autofill {
   -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset !important;
+  -webkit-text-fill-color: #10B981 !important;
+  caret-color: #10B981 !important;
+}
+
+[data-theme="light"] .otp-box.filled:-webkit-autofill,
+[data-theme="light"] .otp-box.filled:focus:-webkit-autofill,
+[data-theme="light"] .otp-boxes-container.running-glow .otp-box:-webkit-autofill {
   -webkit-text-fill-color: #10B981 !important;
   caret-color: #10B981 !important;
 }
@@ -13007,3 +13009,285 @@ main,
 }
 
 
+
+
+/* ── Slim Minimal Home Guest Strip ── */
+.apk-date-empty-state.apk-guest-compact,
+.empty-state.apk-guest-compact {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  max-width: 440px !important;
+  margin: 12px auto !important;
+  padding: 10px 14px !important;
+  min-height: 0 !important;
+  border-radius: 14px !important;
+  text-align: left !important;
+  background: var(--bg-glass) !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: var(--shadow-soft) !important;
+}
+.apk-date-empty-state.apk-guest-compact .apk-empty-orb,
+.apk-date-empty-state.apk-guest-compact .apk-empty-sub,
+.apk-date-empty-state.apk-guest-compact p:not(.apk-empty-title),
+.empty-state.apk-guest-compact .apk-empty-orb,
+.empty-state.apk-guest-compact .apk-empty-sub,
+.empty-state.apk-guest-compact p:not(.apk-empty-title) {
+  display: none !important;
+}
+.apk-date-empty-state.apk-guest-compact .apk-empty-title,
+.empty-state.apk-guest-compact .apk-empty-title {
+  margin: 0 !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  color: var(--text-primary) !important;
+  flex: 1 !important;
+}
+.apk-date-empty-state.apk-guest-compact .apk-guest-login-btn,
+.empty-state.apk-guest-compact .apk-guest-login-btn {
+  margin: 0 !important;
+  padding: 7px 14px !important;
+  min-height: 32px !important;
+  height: 32px !important;
+  border-radius: 10px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  flex-shrink: 0 !important;
+  background: var(--accent-grad) !important;
+  color: #ffffff !important;
+  border: none !important;
+}
+
+/* ── Sleek Video Sign-In Pop-out Modal ── */
+.nnl-signin-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30000;
+  background: rgba(11, 8, 22, 0.58);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  animation: apkFadeSlide 0.2s var(--fluid-ease) both;
+}
+.nnl-signin-overlay.is-closing {
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.nnl-signin-card {
+  width: 100%;
+  max-width: 340px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 22px;
+  padding: 22px 20px 18px;
+  text-align: center;
+  box-shadow: var(--shadow-float);
+}
+[data-theme="dark"] .nnl-signin-card {
+  background: linear-gradient(160deg, rgba(44, 34, 78, 0.96) 0%, rgba(28, 21, 52, 0.98) 100%);
+  border-color: rgba(167, 139, 250, 0.24);
+}
+.nnl-signin-icon {
+  width: 46px;
+  height: 46px;
+  margin: 0 auto 12px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(142, 116, 229, 0.28);
+}
+.nnl-signin-title {
+  margin: 0 0 6px;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+.nnl-signin-desc {
+  margin: 0 0 18px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+.nnl-signin-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nnl-signin-btn-cancel,
+.nnl-signin-btn-primary {
+  flex: 1;
+  height: 40px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+  transition: transform 0.16s ease, opacity 0.16s ease;
+}
+.nnl-signin-btn-cancel {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+.nnl-signin-btn-primary {
+  background: var(--accent-grad);
+  border: none;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(108, 79, 214, 0.34);
+}
+.nnl-signin-btn-cancel:active,
+.nnl-signin-btn-primary:active {
+  transform: scale(0.97);
+}
+
+/* ── Redesigned Reactive Pet Kinematics ── */
+#apk-companion-pet {
+  --pet-px: 0px;
+  --pet-py: 0px;
+  --pet-tilt: 0deg;
+  --pet-wing: 0deg;
+}
+#apk-companion-pet .pet-avatar-shell {
+  width: 100%;
+  height: 100%;
+}
+#apk-companion-pet .pet-svg {
+  width: 58px;
+  height: 58px;
+  overflow: visible;
+  filter: drop-shadow(0 8px 14px rgba(17, 12, 34, 0.34));
+  transition: transform 0.24s cubic-bezier(0.22, 1.35, 0.36, 1);
+  transform: rotate(var(--pet-tilt));
+}
+#apk-companion-pet .pet-pupils {
+  transition: transform 0.16s ease-out;
+  transform: translate(var(--pet-px), var(--pet-py));
+}
+#apk-companion-pet .pet-eye-wrap {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.12s ease;
+}
+#apk-companion-pet.pet-blinking .pet-eye-wrap {
+  transform: scaleY(0.1);
+}
+#apk-companion-pet .pet-ear-left {
+  transform-box: fill-box;
+  transform-origin: right center;
+  transition: transform 0.2s cubic-bezier(0.22, 1.35, 0.36, 1);
+  transform: rotate(calc(var(--pet-wing) * -1));
+}
+#apk-companion-pet .pet-ear-right {
+  transform-box: fill-box;
+  transform-origin: left center;
+  transition: transform 0.2s cubic-bezier(0.22, 1.35, 0.36, 1);
+  transform: rotate(var(--pet-wing));
+}
+#apk-companion-pet.pet-perk .pet-svg {
+  transform: translateY(-3px) scale(1.04) rotate(var(--pet-tilt));
+}
+#apk-companion-pet.koda-pop-react .pet-svg {
+  animation: apkPetHop 0.55s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+@keyframes apkPetHop {
+  0% { transform: translateY(0) scale(1); }
+  38% { transform: translateY(-9px) scale(1.09) rotate(-6deg); }
+  72% { transform: translateY(1px) scale(0.97) rotate(4deg); }
+  100% { transform: translateY(0) scale(1) rotate(0deg); }
+}
+
+/* ── Sleek Apple-Style Side Drawer List ── */
+.apk-drawer-clean {
+  gap: 12px !important;
+  padding: max(18px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom)) 16px !important;
+}
+.apk-menu-list {
+  display: flex;
+  flex-direction: column;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-hairline);
+  border-radius: 14px;
+  overflow: hidden;
+}
+[data-theme="light"] .apk-menu-list {
+  background: rgba(255, 255, 255, 0.78);
+}
+.apk-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 11px 13px;
+  border: none;
+  border-bottom: 1px solid var(--border-hairline);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.16s ease;
+}
+.apk-menu-row:last-child {
+  border-bottom: none;
+}
+.apk-menu-row:hover {
+  background: var(--accent-soft);
+}
+.apk-menu-ic {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.apk-menu-ic svg {
+  width: 14px;
+  height: 14px;
+}
+.apk-menu-txt {
+  flex: 1;
+  min-width: 0;
+}
+.apk-menu-chev {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.apk-menu-pill {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-grad);
+  color: #ffffff;
+  letter-spacing: 0.04em;
+}
+.apk-side-compact-section {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--border-hairline);
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+[data-theme="light"] .apk-side-compact-section {
+  background: rgba(255, 255, 255, 0.78);
+}
+.apk-pet-card.active {
+  border-color: var(--accent) !important;
+  background: var(--accent-soft) !important;
+}

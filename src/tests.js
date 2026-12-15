@@ -6,6 +6,7 @@ import { getBatchBaselineState, syncBatchLive, getBatchIdFromName, fetchWithAuto
 import { clearAllAuthSession } from './utils/authSession.js';
 import { IS_HINGLISH_APK, getPdfPreviewSrc } from './config/appMode.js';
 import { getClinicalFallbackQuestions } from './data/clinicalQuestionsBank.js';
+import { render172TestsSection } from './modules/tests172Module.js';
 
 hydrateAndroidAuthSession();
 
@@ -343,11 +344,16 @@ async function triggerBatch104TestsSync(force = false) {
 }
 
 function switchSection(mode) {
-  currentSection = (mode === 'qbank' || mode === 'rb104') ? mode : 'series';
+  const valid172 = ['daily_quiz', 'daily_round', 'super_tests', 'create_test'];
+  currentSection = (mode === 'qbank' || mode === 'rb104' || valid172.includes(mode)) ? mode : 'series';
 
   document.getElementById('test-tab-series')?.classList.toggle('active', currentSection === 'series');
   document.getElementById('test-tab-qbank')?.classList.toggle('active', currentSection === 'qbank');
   document.getElementById('test-tab-rb104')?.classList.toggle('active', currentSection === 'rb104');
+  document.getElementById('test-tab-daily-quiz')?.classList.toggle('active', currentSection === 'daily_quiz');
+  document.getElementById('test-tab-daily-round')?.classList.toggle('active', currentSection === 'daily_round');
+  document.getElementById('test-tab-super-tests')?.classList.toggle('active', currentSection === 'super_tests');
+  document.getElementById('test-tab-create-test')?.classList.toggle('active', currentSection === 'create_test');
 
   if (currentOpenItem) closeDetailView();
   updateStats();
@@ -356,6 +362,13 @@ function switchSection(mode) {
 
 function renderCatalogGrid() {
   if (!testsGrid) return;
+  if (['daily_quiz', 'daily_round', 'super_tests', 'create_test'].includes(currentSection)) {
+    render172TestsSection(currentSection, testsGrid, {
+      planId: 40,
+      onLaunchTest: (cfg) => loadAndStartTest(cfg)
+    });
+    return;
+  }
   const query = searchQuery.trim().toLowerCase();
 
   // If user is actively searching from top catalog view, allow direct matching test search too!
@@ -1574,6 +1587,10 @@ function initEventBindings() {
   document.getElementById('test-tab-series')?.addEventListener('click', () => switchSection('series'));
   document.getElementById('test-tab-qbank')?.addEventListener('click', () => switchSection('qbank'));
   document.getElementById('test-tab-rb104')?.addEventListener('click', () => switchSection('rb104'));
+  document.getElementById('test-tab-daily-quiz')?.addEventListener('click', () => switchSection('daily_quiz'));
+  document.getElementById('test-tab-daily-round')?.addEventListener('click', () => switchSection('daily_round'));
+  document.getElementById('test-tab-super-tests')?.addEventListener('click', () => switchSection('super_tests'));
+  document.getElementById('test-tab-create-test')?.addEventListener('click', () => switchSection('create_test'));
   document.getElementById('rb104-tests-sync-btn')?.addEventListener('click', () => triggerBatch104TestsSync(true));
   document.getElementById('rb-tests-lang-103')?.addEventListener('click', () => setRbBatchId(103));
   document.getElementById('rb-tests-lang-104')?.addEventListener('click', () => setRbBatchId(104));

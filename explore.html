@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Study Hub &amp; Tools — Nightingale</title>
+    <script>
+      (function(){
+        try {
+          var t = localStorage.getItem('nnl_app_theme');
+          if (!t) {
+            t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+          }
+          document.documentElement.setAttribute('data-theme', t);
+          if (window.AndroidBridge || window.__NNL_ANDROID_APK__ || (navigator.userAgent && /NightingaleAndroid/i.test(navigator.userAgent))) {
+            document.documentElement.classList.add('is-native-android-apk');
+          }
+          var isGuest = localStorage.getItem('nnl_guest_mode') === 'true' || localStorage.getItem('nnl_access_token') === 'GUEST_OPEN_ACCESS';
+          var token = localStorage.getItem('token') || localStorage.getItem('nnl_access_token') || localStorage.getItem('nnl_auth_token') || (isGuest ? 'GUEST_OPEN_ACCESS' : null);
+          if (token || isGuest) document.documentElement.classList.add('is-logged-in');
+        } catch(e) {}
+      })();
+    </script>
+    <style>
+      #apk-ambient-bg {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        pointer-events: none;
+        z-index: 0;
+        background-size: cover;
+        background-position: center center;
+        background-repeat: no-repeat;
+      }
+      .explore-shell {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: max(18px, env(safe-area-inset-top)) 14px calc(92px + env(safe-area-inset-bottom)) 14px;
+        position: relative;
+        z-index: 1;
+      }
+      @media (min-width: 880px) {
+        .explore-shell {
+          margin-left: 96px;
+          max-width: calc(100% - 140px);
+          padding: 24px 36px 56px 24px;
+        }
+      }
+      .explore-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 12px;
+        padding-left: 48px;
+      }
+      @media (min-width: 880px) {
+        .explore-head { padding-left: 0; }
+      }
+      .explore-tabs {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        padding: 4px 0 12px;
+        scrollbar-width: none;
+      }
+      .explore-tabs::-webkit-scrollbar { display: none; }
+      .explore-tab {
+        flex-shrink: 0;
+        height: 33px;
+        padding: 0 13px;
+        border-radius: 999px;
+        border: 1px solid var(--border-subtle);
+        background: var(--bg-glass);
+        color: var(--text-secondary);
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.18s ease;
+      }
+      .explore-tab.active {
+        background: var(--accent-grad);
+        border-color: transparent;
+        color: #ffffff;
+        box-shadow: 0 4px 12px rgba(108, 79, 214, 0.28);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="apk-ambient-bg" aria-hidden="true"></div>
+
+    <button id="apk-hamburger-btn" class="apk-hamburger-btn" type="button" aria-label="Open Menu &amp; Settings">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="3" y1="6" x2="21" y2="6"></line>
+        <line x1="3" y1="12" x2="21" y2="12"></line>
+        <line x1="3" y1="18" x2="21" y2="18"></line>
+      </svg>
+    </button>
+
+    <header id="app-header" class="app-header">
+      <nav class="header-nav-tabs">
+        <div class="nav-tabs" style="margin: 0 !important;">
+          <button id="tab-live" class="nav-tab" onclick="window.location.href='/'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            <span>Home</span>
+          </button>
+          <button id="tab-videos" class="nav-tab" onclick="window.location.href='/all-videos.html'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            <span>Videos</span>
+          </button>
+          <button id="tab-notes" class="nav-tab" onclick="window.location.href='/notes.html'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+            <span>Notes</span>
+          </button>
+          <button id="tab-tests" class="nav-tab" onclick="window.location.href='/tests.html'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            <span>Tests</span>
+          </button>
+          <button id="tab-saved" class="nav-tab" onclick="window.location.href='/saved.html'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+            <span>Saved</span>
+          </button>
+          <button id="tab-pyqs" class="nav-tab" onclick="window.location.href='/pyqs.html'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M2 10h20M12 3 2 10h20zM6 10v11M10 10v11M14 10v11M18 10v11"/></svg>
+            <span>University</span>
+          </button>
+        </div>
+      </nav>
+    </header>
+
+    <main id="app" class="explore-shell">
+      <div class="explore-head">
+        <div>
+          <h1 style="margin:0;font-size:20px;font-weight:800;color:var(--text-primary);">Study Hub &amp; Tools</h1>
+        </div>
+        <a href="/tests.html?section=daily_quiz" class="btn-note-view" style="text-decoration:none;height:32px;padding:0 12px;font-size:12px;">Daily Quiz</a>
+      </div>
+
+      <div id="explore-tabs" class="explore-tabs">
+        <button type="button" class="explore-tab active" data-tab="cbvat">CBVAT</button>
+        <button type="button" class="explore-tab" data-tab="audio">Audio Books</button>
+        <button type="button" class="explore-tab" data-tab="flashcards">Flashcards</button>
+        <button type="button" class="explore-tab" data-tab="jobs">Jobs &amp; News</button>
+        <button type="button" class="explore-tab" data-tab="exams">NORCET Guides</button>
+        <button type="button" class="explore-tab" data-tab="qr">Book QR Scan</button>
+      </div>
+
+      <div id="explore-content"></div>
+    </main>
+
+    <!-- Embedded PDF Reader Modal -->
+    <div id="explore-pdf-modal" class="pdf-modal-overlay hide">
+      <div class="pdf-modal-container">
+        <div class="pdf-modal-header">
+          <div class="pdf-modal-title" id="explore-pdf-title">Document Preview</div>
+          <div class="pdf-modal-actions">
+            <a id="explore-pdf-dl" href="#" target="_blank" class="btn-note-download">Open PDF</a>
+            <button id="explore-pdf-close" type="button" class="btn-close-quiz" aria-label="Close">✕</button>
+          </div>
+        </div>
+        <div class="pdf-modal-body">
+          <iframe id="explore-pdf-frame" class="pdf-iframe" src=""></iframe>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/explore.js"></script>
+  </body>
+</html>

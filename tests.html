@@ -13,7 +13,7 @@
         -webkit-touch-callout: none !important;
       }
       html[data-theme="light"], html[data-theme="light"] body {
-        background-color: #f6f4fa !important;
+        background-color: transparent !important;
       }
       #apk-ambient-bg {
         position: fixed !important;
@@ -26,12 +26,12 @@
         background-size: cover !important;
         background-position: center center !important;
         background-repeat: no-repeat !important;
-        z-index: -10 !important;
+        z-index: 0 !important;
         pointer-events: none !important;
         transform: translateZ(0) !important;
       }
       html[data-theme="light"] #apk-ambient-bg {
-        background-color: #f6f4fa !important;
+        background-color: transparent !important;
         background-image: url('/bg-app-wallpaper-light.jpg') !important;
         background-size: cover !important;
         background-position: center center !important;
@@ -223,18 +223,30 @@
         <!-- VIEW 1: Categorized Practice Tests Grid -->
         <section id="tests-catalog-view" class="notes-catalog-view">
           <!-- Section Switcher: Red Sapphire vs Test Series vs Question Bank (Clean pills without count clutter) -->
-          <div class="section-mode-tabs">
-            <button id="test-tab-rb104" class="section-mode-tab active" data-section="rb104">
+          <div class="section-mode-tabs" style="overflow-x:auto;flex-wrap:nowrap;">
+            <button id="test-tab-rb104" class="section-mode-tab active" data-section="rb104" style="white-space:nowrap;">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.83a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
               <span>Red Sapphire</span>
             </button>
-            <button id="test-tab-series" class="section-mode-tab" data-section="series">
+            <button id="test-tab-series" class="section-mode-tab" data-section="series" style="white-space:nowrap;">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
               <span>Test Series</span>
             </button>
-            <button id="test-tab-qbank" class="section-mode-tab" data-section="qbank">
+            <button id="test-tab-qbank" class="section-mode-tab" data-section="qbank" style="white-space:nowrap;">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25"/></svg>
               <span>Question Bank</span>
+            </button>
+            <button id="test-tab-daily-quiz" class="section-mode-tab" data-section="daily_quiz" style="white-space:nowrap;">
+              <span>Daily Quiz</span>
+            </button>
+            <button id="test-tab-daily-round" class="section-mode-tab" data-section="daily_round" style="white-space:nowrap;">
+              <span>Daily Round</span>
+            </button>
+            <button id="test-tab-super-tests" class="section-mode-tab" data-section="super_tests" style="white-space:nowrap;">
+              <span>Super 36 / 50</span>
+            </button>
+            <button id="test-tab-create-test" class="section-mode-tab" data-section="create_test" style="white-space:nowrap;">
+              <span>Create Test</span>
             </button>
           </div>
 

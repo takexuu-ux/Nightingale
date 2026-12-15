@@ -1,6 +1,12 @@
 import './style.css';
 import './apk/apk-ui.css';
 import './apk/apk-shell.js';
+import {
+  fetchSaarthiEnhancements,
+  toggleSaarthiTipLike,
+  rateSaarthiItem,
+  extractArray
+} from './services/nnl172Service.js';
 
 // Local storage key for persistent Saarthi chat cache
 const SAARTHI_HISTORY_KEY = 'nnl_saarthi_chat_history_v4';
@@ -597,4 +603,112 @@ document.addEventListener('DOMContentLoaded', () => {
   renderAllMessages();
   loadSuggestedQuestions();
   loadQuestionHistory();
+
+  const tabChat = document.getElementById('saarthi-tab-chat');
+  const tabTips = document.getElementById('saarthi-tab-tips');
+  const tabTutors = document.getElementById('saarthi-tab-tutors');
+  const inputFooter = document.querySelector('.saarthi-input-footer');
+  const chipsWrap = document.querySelector('.saarthi-chips-wrapper');
+  let enhancementsCache = null;
+
+  const setActiveTab = (which) => {
+    tabChat?.classList.toggle('active', which === 'chat');
+    tabTips?.classList.toggle('active', which === 'tips');
+    tabTutors?.classList.toggle('active', which === 'tutors');
+    if (inputFooter) inputFooter.style.display = which === 'chat' ? '' : 'none';
+    if (chipsWrap) chipsWrap.style.display = which === 'chat' ? '' : 'none';
+  };
+
+  async function ensureEnhancements() {
+    if (!enhancementsCache) {
+      enhancementsCache = await fetchSaarthiEnhancements(40);
+    }
+    return enhancementsCache;
+  }
+
+  tabChat?.addEventListener('click', () => {
+    setActiveTab('chat');
+    renderAllMessages();
+  });
+
+  tabTips?.addEventListener('click', async () => {
+    setActiveTab('tips');
+    if (!chatLog) return;
+    chatLog.innerHTML = `<div style="padding:28px;text-align:center;"><div class="spinner" style="margin:0 auto;"></div></div>`;
+    const { tipsRes, mantraRes } = await ensureEnhancements();
+    const tips = extractArray(tipsRes.data);
+    const mantras = extractArray(mantraRes.data);
+    const allCards = [
+      ...tips.map(t => ({ kind: 'tip', id: t.id, title: t.title || t.subject || 'High-Yield Tip', body: t.description || t.content || t.text || '', liked: Boolean(t.is_liked), likes: Number(t.like_count || 0) })),
+      ...mantras.map(m => ({ kind: 'mantra', id: m.id, title: m.title || 'Success Mantra', body: m.description || m.quote || m.content || '', liked: Boolean(m.is_liked), likes: Number(m.like_count || 0) }))
+    ];
+    if (!allCards.length) {
+      chatLog.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-secondary);">Sign in with your mobile number or check back soon for new Tips &amp; Tricks.</div>`;
+      return;
+    }
+    chatLog.innerHTML = `<div style="display:flex;flex-direction:column;gap:10px;padding:12px;">
+      ${allCards.map(c => `
+        <div style="background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:14px;padding:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+            <strong style="font-size:14px;color:var(--text-primary);">${(c.title || '').replace(/</g, '&lt;')}</strong>
+            ${c.kind === 'tip' && c.id ? `<button type="button" class="btn-like-saarthi-tip" data-id="${c.id}" data-liked="${c.liked ? '1' : '0'}" style="border:1px solid var(--border-subtle);background:${c.liked ? 'var(--accent-soft)' : 'var(--bg-subtle)'};color:${c.liked ? 'var(--accent)' : 'var(--text-secondary)'};padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:700;cursor:pointer;">♥ ${c.likes}</button>` : ''}
+          </div>
+          <div style="font-size:13px;line-height:1.5;color:var(--text-secondary);">${(c.body || '').replace(/</g, '&lt;')}</div>
+        </div>
+      `).join('')}
+    </div>`;
+    chatLog.querySelectorAll('.btn-like-saarthi-tip').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-id');
+        const wasLiked = btn.getAttribute('data-liked') === '1';
+        const r = await toggleSaarthiTipLike(id, wasLiked);
+        if (r.ok) {
+          enhancementsCache = null;
+          tabTips.click();
+        }
+      });
+    });
+  });
+
+  tabTutors?.addEventListener('click', async () => {
+    setActiveTab('tutors');
+    if (!chatLog) return;
+    chatLog.innerHTML = `<div style="padding:28px;text-align:center;"><div class="spinner" style="margin:0 auto;"></div></div>`;
+    const { tutorsRes } = await ensureEnhancements();
+    const tutors = extractArray(tutorsRes.data);
+    chatLog.innerHTML = `<div style="display:flex;flex-direction:column;gap:12px;padding:12px;">
+      <div style="background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:14px;padding:14px;">
+        <div style="font-size:13.5px;font-weight:800;color:var(--text-primary);margin-bottom:6px;">Rate Saarthi AI Tutor Experience</div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          ${[1, 2, 3, 4, 5].map(s => `<button type="button" class="btn-rate-saarthi-feature" data-star="${s}" style="height:32px;padding:0 11px;border-radius:9px;border:1px solid var(--border-subtle);background:var(--bg-subtle);color:var(--text-primary);font-size:12px;font-weight:700;cursor:pointer;">★ ${s}</button>`).join('')}
+          <span id="saarthi-rate-msg" style="font-size:12px;color:var(--accent);font-weight:600;margin-left:6px;"></span>
+        </div>
+      </div>
+      ${tutors.length ? tutors.map(t => `
+        <div style="background:var(--bg-elevated);border:1px solid var(--border-subtle);border-radius:14px;padding:14px;">
+          <div style="font-size:14px;font-weight:700;color:var(--text-primary);">${(t.title || t.test_title || t.name || 'AI Tutor Module').replace(/</g, '&lt;')}</div>
+          <div style="font-size:12px;color:var(--text-muted);margin:4px 0 8px;">${t.is_completed ? 'Completed' : 'Available'}</div>
+          <div style="display:flex;gap:5px;">
+            ${[1, 2, 3, 4, 5].map(s => `<button type="button" class="btn-rate-tutor" data-tutor="${t.id}" data-star="${s}" style="padding:3px 9px;border-radius:8px;border:1px solid var(--border-subtle);background:var(--bg-subtle);color:var(--text-secondary);font-size:11.5px;font-weight:700;cursor:pointer;">★ ${s}</button>`).join('')}
+          </div>
+        </div>
+      `).join('') : `<div style="padding:18px;text-align:center;color:var(--text-secondary);">Log in with your mobile number to sync personalized Saarthi AI Tutor lessons.</div>`}
+    </div>`;
+    chatLog.querySelectorAll('.btn-rate-saarthi-feature').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const star = btn.getAttribute('data-star');
+        const r = await rateSaarthiItem(null, star);
+        const msgEl = document.getElementById('saarthi-rate-msg');
+        if (msgEl) msgEl.textContent = r.ok ? `Rated ${star}/5!` : (r.authRequired ? 'Sign in to submit rating' : 'Saved');
+      });
+    });
+    chatLog.querySelectorAll('.btn-rate-tutor').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const tid = btn.getAttribute('data-tutor');
+        const star = btn.getAttribute('data-star');
+        const r = await rateSaarthiItem(tid, star);
+        btn.textContent = r.ok ? `★ ${star} ✓` : `★ ${star}`;
+      });
+    });
+  });
 });

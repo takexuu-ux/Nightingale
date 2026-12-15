@@ -242,133 +242,108 @@ function buildSidePanel() {
   panel.className = 'hide';
 
   const availablePets = getAvailablePets();
+  const activePetId = getActivePetId();
+  const rawPhone = localStorage.getItem('nnl_phone') || '';
+  const accountLabel = getRealAccessToken()
+    ? (rawPhone ? rawPhone.replace(/(\d{3})\d{4}(\d{3})/, '$1****$2') : 'Signed In')
+    : 'Guest Mode';
 
   panel.innerHTML = `
     <div class="apk-side-backdrop" aria-hidden="true"></div>
-    <div class="apk-side-drawer" role="dialog" aria-label="Settings & Menu">
-      <!-- Header -->
+    <div class="apk-side-drawer apk-drawer-clean" role="dialog" aria-label="Menu">
       <div class="apk-side-header">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <div class="apk-logo-badge" style="width:36px;height:36px;border-radius:11px;">${NIGHTINGALE_MARK_SVG}</div>
-          <div>
-            <div class="apk-side-title">Settings &amp; Menu</div>
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          <div class="apk-logo-badge" style="width:34px;height:34px;border-radius:10px;flex-shrink:0;">${NIGHTINGALE_MARK_SVG}</div>
+          <div style="min-width:0;">
+            <div class="apk-side-title">Nightingale</div>
+            <div style="font-size:11px;font-weight:600;color:var(--text-muted);">${accountLabel}</div>
           </div>
         </div>
         <button type="button" id="apk-side-close-btn" class="apk-icon-btn" aria-label="Close">${NAV_ICONS.close}</button>
       </div>
 
-      <!-- Appearance Card -->
-      <div class="apk-side-card">
-        <div class="apk-side-section-title">Appearance</div>
-        <div class="apk-theme-switcher-bar">
-          <button type="button" id="apk-theme-light-btn" class="apk-theme-btn">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-            <span>Light</span>
-          </button>
-          <button type="button" id="apk-theme-dark-btn" class="apk-theme-btn">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-            <span>Dark</span>
-          </button>
-        </div>
+      <!-- Segmented Light / Dark Switch -->
+      <div class="apk-theme-switcher-bar">
+        <button type="button" id="apk-theme-light-btn" class="apk-theme-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <span>Light</span>
+        </button>
+        <button type="button" id="apk-theme-dark-btn" class="apk-theme-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <span>Dark</span>
+        </button>
       </div>
 
-      <!-- Batch Track Card -->
-      <div class="apk-side-card">
-        <div class="apk-side-section-title">Batch Track</div>
-        <div class="apk-side-batch-row">
-          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-            <span style="font-weight:700;font-size:13.5px;color:var(--text-primary);flex-shrink:0;">Current:</span>
-            <span style="font-size:12.5px;color:var(--text-secondary);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="apk-side-batch-label">Red Sapphire (Hinglish)</span>
-          </div>
-          <button type="button" id="apk-side-batch-btn" class="apk-icon-btn" aria-label="Switch Batch" style="width:32px;height:32px;border-radius:9px;flex-shrink:0;background:rgba(142,116,229,0.18);border:1px solid rgba(142,116,229,0.3);color:var(--accent);">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17h16M16 13l4 4-4 4M20 7H4M8 3L4 7l4 4"/></svg>
-          </button>
-        </div>
+      <!-- Clean Menu List (Single-layer, no nested boxes) -->
+      <div class="apk-menu-list">
+        <button type="button" id="apk-side-explore-btn" class="apk-menu-row">
+          <span class="apk-menu-ic">${NAV_ICONS.tests}</span>
+          <span class="apk-menu-txt">Study Hub &amp; Tools</span>
+          <span class="apk-menu-pill">NEW</span>
+        </button>
+        <button type="button" id="apk-side-pyq-btn" class="apk-menu-row">
+          <span class="apk-menu-ic">${NAV_ICONS.pyqs}</span>
+          <span class="apk-menu-txt">University PYQs</span>
+          <svg class="apk-menu-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <button type="button" id="apk-side-saved-hub-btn" class="apk-menu-row">
+          <span class="apk-menu-ic">${NAV_ICONS.saved}</span>
+          <span class="apk-menu-txt">Saved &amp; Bookmarks</span>
+          <svg class="apk-menu-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <button type="button" id="apk-side-batch-btn" class="apk-menu-row">
+          <span class="apk-menu-ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17h16M16 13l4 4-4 4M20 7H4M8 3L4 7l4 4"/></svg></span>
+          <span class="apk-menu-txt" style="display:flex;flex-direction:column;align-items:flex-start;gap:1px;">
+            <span>Switch Batch</span>
+            <small id="apk-side-batch-label" style="font-size:10.5px;color:var(--text-muted);font-weight:600;">Red Sapphire (Hinglish)</small>
+          </span>
+          <svg class="apk-menu-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <button type="button" id="apk-side-brochure-btn" class="apk-menu-row">
+          <span class="apk-menu-ic">${NAV_ICONS.notes}</span>
+          <span class="apk-menu-txt">Brochure &amp; Timetable</span>
+          <svg class="apk-menu-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
       </div>
 
-      <!-- Study Companion Card (Compact) -->
-      <div class="apk-side-card apk-companion-setting-card" style="padding:10px 14px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;">
-          <div style="display:flex;align-items:center;gap:10px;">
-            <div style="width:34px;height:34px;border-radius:50%;overflow:hidden;background:rgba(124,58,237,0.12);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-              ${getCompanionSvg('default')}
-            </div>
-            <div>
-              <div style="font-weight:700;font-size:13.5px;color:var(--text-primary);" id="apk-side-companion-name">${getPetName()}</div>
-              <div style="font-size:11px;color:var(--text-secondary);">Interactive Companion</div>
-            </div>
-          </div>
+      <!-- Compact Companion Row + Picker -->
+      <div class="apk-side-compact-section">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+          <span style="font-size:12px;font-weight:700;color:var(--text-secondary);">Study Companion</span>
           <button type="button" id="apk-pet-toggle-btn" class="apk-switch-btn" aria-label="Toggle Companion Pet">
             <span class="apk-switch-thumb"></span>
           </button>
         </div>
-      </div>
-
-      <!-- Academic Resources Card -->
-      <div class="apk-side-card">
-        <div class="apk-side-section-title">Saved &amp; Resources</div>
-        <div style="display:flex;flex-direction:column;gap:10px;">
-          <!-- Single Unified Saved Button -->
-          <button type="button" id="apk-side-saved-hub-btn" class="apk-resource-btn">
-            <div style="display:flex;align-items:center;gap:12px;">
-              <div class="apk-res-icon apk-res-icon-purple">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-              </div>
-              <span class="apk-res-label">Saved Content</span>
-            </div>
-            <svg class="apk-res-arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-          </button>
-
-          <!-- University Question Papers (PYQ) -->
-          <button type="button" id="apk-side-pyq-btn" class="apk-resource-btn">
-            <div style="display:flex;align-items:center;gap:12px;">
-              <div class="apk-res-icon apk-res-icon-indigo" style="background:rgba(142,116,229,0.2);color:#A78BFA;">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M3 21h18M2 10h20M12 3 2 10h20zM6 10v11M10 10v11M14 10v11M18 10v11"/>
-                </svg>
-              </div>
-              <span class="apk-res-label">University Question Papers</span>
-            </div>
-            <svg class="apk-res-arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-          </button>
-
-          <!-- Red Sapphire Brochure & Timetable -->
-          <button type="button" id="apk-side-brochure-btn" class="apk-resource-btn">
-            <div style="display:flex;align-items:center;gap:12px;">
-              <div class="apk-res-icon apk-res-icon-indigo">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-              </div>
-              <span class="apk-res-label">Brochure &amp; Timetable</span>
-            </div>
-            <svg class="apk-res-arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-          </button>
+        <div style="display:flex;gap:6px;">
+          ${availablePets.map((p) => `
+            <button type="button" class="apk-pet-card ${p.id === activePetId ? 'active' : ''}" data-pet-id="${p.id}" style="flex:1;padding:6px 4px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--bg-subtle);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;">
+              <div style="width:28px;height:28px;">${p.getSvg('default')}</div>
+              <span style="font-size:10.5px;font-weight:700;color:var(--text-primary);">${p.name}</span>
+            </button>
+          `).join('')}
         </div>
       </div>
 
-      <!-- App Version & Updates Card (Compact) -->
-      <div class="apk-side-card apk-ota-update-card" style="padding:10px 14px; margin-bottom:8px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-          <div class="apk-side-section-title" style="margin:0;font-size:12.5px;">App Updates</div>
-          <span id="apk-side-ver-tag" class="apk-ota-badge" style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(124,58,237,0.18);color:var(--accent);border:1px solid rgba(167,139,250,0.3);">v1.0.53</span>
-        </div>
-        <div style="display:flex;flex-direction:column;width:100%;gap:6px;">
-          <button type="button" id="apk-side-check-update-btn" class="apk-theme-btn" style="width:100%;justify-content:center;height:34px;font-size:12px;font-weight:700;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);color:var(--text-primary);border-radius:9px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:0 12px;transition:all 0.2s ease;">
-            <svg id="apk-side-check-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
-            <span id="apk-side-check-txt">Check for Update</span>
-          </button>
-          <button type="button" id="apk-side-download-apk-btn" class="apk-theme-btn" style="width:100%;justify-content:center;height:32px;font-size:11.5px;font-weight:700;background:rgba(124,58,237,0.18);border:1px solid rgba(167,139,250,0.3);color:#DDD6FE;border-radius:9px;cursor:pointer;display:none;align-items:center;gap:6px;padding:0 10px;transition:all 0.2s ease;">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span>Download APK (Manual Install)</span>
+      <!-- Quiet Version & Update Row -->
+      <div class="apk-side-compact-section apk-ota-update-card" style="padding:10px 12px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <span id="apk-side-ver-tag" style="font-size:11.5px;font-weight:700;color:var(--text-secondary);">v1.0.54</span>
+          <button type="button" id="apk-side-check-update-btn" style="height:28px;padding:0 11px;border-radius:8px;font-size:11.5px;font-weight:700;background:var(--accent-soft);border:1px solid rgba(142,116,229,0.28);color:var(--accent);cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
+            <svg id="apk-side-check-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+            <span id="apk-side-check-txt">Update</span>
           </button>
         </div>
+        <button type="button" id="apk-side-download-apk-btn" class="apk-theme-btn" style="width:100%;justify-content:center;height:30px;margin-top:6px;font-size:11px;font-weight:700;background:var(--accent-soft);border:1px solid rgba(167,139,250,0.3);color:var(--accent);border-radius:8px;cursor:pointer;display:none;align-items:center;gap:5px;">
+          <span>Download APK</span>
+        </button>
         <div id="apk-update-status-msg" style="font-size:11px;color:var(--text-secondary);font-weight:600;display:none;margin-top:4px;text-align:center;"></div>
       </div>
 
-      <!-- Bottom Pinned Footer: Sign Out / Mobile Login -->
+      <!-- Footer -->
       <div class="apk-side-footer">
         <button id="apk-sheet-logout-btn" type="button" class="apk-signout-btn ${getRealAccessToken() ? '' : 'is-guest-login'}">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-          <span id="apk-sheet-logout-txt">${getRealAccessToken() ? 'Sign Out' : 'Log in with Mobile Number'}</span>
+          <span id="apk-sheet-logout-txt">${getRealAccessToken() ? 'Sign Out' : 'Log in with Mobile'}</span>
         </button>
       </div>
     </div>
@@ -379,6 +354,12 @@ function buildSidePanel() {
   // Close bindings
   panel.querySelector('.apk-side-backdrop')?.addEventListener('click', closeSidePanel);
   panel.querySelector('#apk-side-close-btn')?.addEventListener('click', closeSidePanel);
+
+  // Study Hub (1.172 features)
+  panel.querySelector('#apk-side-explore-btn')?.addEventListener('click', () => {
+    closeSidePanel();
+    window.location.href = '/explore.html';
+  });
 
   // Pet Toggle ON/OFF
   panel.querySelector('#apk-pet-toggle-btn')?.addEventListener('click', () => {
@@ -446,7 +427,7 @@ function buildSidePanel() {
     .then(r => (r.ok ? r.json() : null))
     .then(st => {
       if (st && sideVerTag) {
-        const nat = st.nativeVersionCode || 53;
+        const nat = st.nativeVersionCode || 54;
         const web = st.webVersion || '';
         sideVerTag.textContent = web ? `v1.0.${nat} • w${web}` : `v1.0.${nat}`;
       }
@@ -720,7 +701,7 @@ function buildSidePanel() {
         } else {
           updatePendingType = null;
           if (sideVerTag) {
-            const nat = data.currentNativeVersionCode || 53;
+            const nat = data.currentNativeVersionCode || 54;
             const web = data.currentWebVersion || '';
             sideVerTag.textContent = web ? `v1.0.${nat} • w${web}` : `v1.0.${nat}`;
             sideVerTag.style.background = 'rgba(124,58,237,0.18)';
@@ -1631,6 +1612,58 @@ function attachPullToRefresh() {
   };
   window.addEventListener('touchend', endPull, { passive: true });
   window.addEventListener('touchcancel', endPull, { passive: true });
+}
+
+function promptMobileSignInModal(titleText = 'Sign In to Stream', msgText = 'Log in with your mobile number to watch video lectures.') {
+  return new Promise((resolve) => {
+    const existing = document.getElementById('nnl-signin-modal');
+    if (existing) existing.remove();
+
+    const modal = document.createElement('div');
+    modal.id = 'nnl-signin-modal';
+    modal.className = 'nnl-signin-overlay';
+    modal.innerHTML = `
+      <div class="nnl-signin-card" role="dialog" aria-modal="true">
+        <div class="nnl-signin-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+        </div>
+        <h3 class="nnl-signin-title">${titleText}</h3>
+        <p class="nnl-signin-desc">${msgText}</p>
+        <div class="nnl-signin-actions">
+          <button type="button" id="nnl-signin-cancel" class="nnl-signin-btn-cancel">Cancel</button>
+          <button type="button" id="nnl-signin-confirm" class="nnl-signin-btn-primary">Log out &amp; Sign in</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    const close = (confirmed) => {
+      modal.classList.add('is-closing');
+      setTimeout(() => modal.remove(), 160);
+      resolve(confirmed);
+    };
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) close(false);
+    });
+    modal.querySelector('#nnl-signin-cancel')?.addEventListener('click', () => close(false));
+    modal.querySelector('#nnl-signin-confirm')?.addEventListener('click', () => {
+      close(true);
+      clearAllAuthSession({ markExplicitLogout: true });
+      if (typeof window.__nnlGoToMobileLogin === 'function') {
+        window.__nnlGoToMobileLogin();
+      } else {
+        window.location.href = '/index.html?login=1';
+      }
+    });
+  });
+}
+
+if (typeof window !== 'undefined') {
+  window.__nnlPromptSignIn = promptMobileSignInModal;
 }
 
 function initApkShell() {

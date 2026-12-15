@@ -33,105 +33,134 @@ async function syncServerBookmarks() {
   };
 
   try {
-    const [vidRes, noteRes, hwRes, qbRes, testRes] = await Promise.allSettled([
+    const [
+      vidRes, batchVidRes,
+      noteRes, batchNoteRes, hwRes, batchHwRes,
+      qbRes, batchQbRes, testRes, batchTestRes,
+      fcRes, bookRes
+    ] = await Promise.allSettled([
       fetch('/api/cms/videos/bookmark/', { headers }),
+      fetch('/api/batch_cms/videos/bookmark/', { headers }),
       fetch('/api/cms/notes/bookmark/', { headers }),
+      fetch('/api/batch_cms/notes/bookmark/', { headers }),
       fetch('/api/cms/handwritten_notes/bookmark/', { headers }),
+      fetch('/api/batch_cms/batch_handwritten_notes/bookmark/', { headers }),
       fetch('/api/cms/question_bank/bookmark/', { headers }),
-      fetch('/api/cms/test/bookmark/', { headers })
+      fetch('/api/batch_cms/question_bank/bookmark/', { headers }),
+      fetch('/api/cms/test/bookmark/', { headers }),
+      fetch('/api/batch_cms/batch_test/bookmark/', { headers }),
+      fetch('/api/cms/flashcard/bookmark/', { headers }),
+      fetch('/api/cms/books/bookmark/', { headers })
     ]);
 
-    if (vidRes.status === 'fulfilled' && vidRes.value.ok) {
-      const vJson = await vidRes.value.json().catch(() => ({}));
-      const items = vJson?.data || vJson?.results || (Array.isArray(vJson) ? vJson : []);
-      if (Array.isArray(items)) {
-        serverLectures = items.map(it => {
-          const v = it.video || it;
-          return {
-            id: String(v.id || it.id),
-            recId: String(v.id || it.id),
-            title: v.title || v.name || 'Saved Lecture',
-            instructor: v.instructor || v.faculty || 'NNL Faculty',
-            subject: v.subject?.name || v.subject || 'Clinical Nursing',
-            duration: v.duration || v.video_duration || 'Recorded',
-            thumb: v.thumbnail || v.thumb || '/nightingale.png',
-            notePdfUrl: v.note_pdf || v.pdf_url || '',
-            notePdfTitle: v.title ? `${v.title} Notes` : 'Class Notes'
-          };
-        });
-      }
-    }
+    const collectItems = async (resPromise) => {
+      if (resPromise.status !== 'fulfilled' || !resPromise.value.ok) return [];
+      const j = await resPromise.value.json().catch(() => ({}));
+      const arr = j?.data || j?.results || (Array.isArray(j) ? j : []);
+      return Array.isArray(arr) ? arr : [];
+    };
+
+    const [vCms, vBatch, nCms, nBatch, hCms, hBatch, qCms, qBatch, tCms, tBatch, fcItems, bookItems] = await Promise.all([
+      collectItems(vidRes), collectItems(batchVidRes),
+      collectItems(noteRes), collectItems(batchNoteRes), collectItems(hwRes), collectItems(batchHwRes),
+      collectItems(qbRes), collectItems(batchQbRes), collectItems(testRes), collectItems(batchTestRes),
+      collectItems(fcRes), collectItems(bookRes)
+    ]);
+
+    const seenVid = new Set();
+    serverLectures = [...vCms, ...vBatch].reduce((acc, it) => {
+      const v = it.video || it;
+      const id = String(v.id || it.id || '');
+      if (!id || seenVid.has(id)) return acc;
+      seenVid.add(id);
+      acc.push({
+        id,
+        recId: id,
+        title: v.title || v.name || 'Saved Lecture',
+        instructor: v.instructor || v.faculty || 'NNL Faculty',
+        subject: v.subject?.name || v.subject || 'Clinical Nursing',
+        duration: v.duration || v.video_duration || 'Recorded',
+        thumb: v.thumbnail || v.thumb || '/nightingale.png',
+        notePdfUrl: v.note_pdf || v.pdf_url || '',
+        notePdfTitle: v.title ? `${v.title} Notes` : 'Class Notes'
+      });
+      return acc;
+    }, []);
 
     const mergedNotes = [];
-    if (noteRes.status === 'fulfilled' && noteRes.value.ok) {
-      const nJson = await noteRes.value.json().catch(() => ({}));
-      const items = nJson?.data || nJson?.results || (Array.isArray(nJson) ? nJson : []);
-      if (Array.isArray(items)) {
-        items.forEach(it => {
-          const n = it.notes || it.note || it;
-          mergedNotes.push({
-            id: String(n.id || it.id),
-            title: n.title || n.name || 'Study Notes',
-            subject: n.subject?.name || n.subject || 'Nursing Notes',
-            url: n.pdf_url || n.file || n.url || '',
-            pageCount: n.page_count || n.pages || ''
-          });
-        });
-      }
-    }
+    const seenNote = new Set();
+    [...nCms, ...nBatch].forEach(it => {
+      const n = it.notes || it.note || it;
+      const id = String(n.id || it.id || '');
+      if (!id || seenNote.has(id)) return;
+      seenNote.add(id);
+      mergedNotes.push({
+        id,
+        title: n.title || n.name || 'Study Notes',
+        subject: n.subject?.name || n.subject || 'Nursing Notes',
+        url: n.pdf_url || n.file || n.url || '',
+        pageCount: n.page_count || n.pages || ''
+      });
+    });
 
-    if (hwRes.status === 'fulfilled' && hwRes.value.ok) {
-      const hJson = await hwRes.value.json().catch(() => ({}));
-      const items = hJson?.data || hJson?.results || (Array.isArray(hJson) ? hJson : []);
-      if (Array.isArray(items)) {
-        items.forEach(it => {
-          const h = it.handwrittenNotes || it.handwritten_note || it;
-          mergedNotes.push({
-            id: String(h.id || it.id),
-            title: h.title || h.name || 'Handwritten Notes',
-            subject: h.subject?.name || h.subject || 'Specialty Note',
-            url: h.pdf_url || h.file || h.url || '',
-            pageCount: h.page_count || ''
-          });
-        });
-      }
-    }
+    [...hCms, ...hBatch].forEach(it => {
+      const h = it.handwrittenNotes || it.handwritten_note || it.handwritten_notes || it;
+      const id = String(h.id || it.id || '');
+      if (!id || seenNote.has(`hw_${id}`)) return;
+      seenNote.add(`hw_${id}`);
+      mergedNotes.push({
+        id,
+        title: h.title || h.name || 'Handwritten Notes',
+        subject: h.subject?.name || h.subject || 'Specialty Note',
+        url: h.pdf_url || h.file || h.url || '',
+        pageCount: h.page_count || ''
+      });
+    });
+
+    [...fcItems, ...bookItems].forEach(it => {
+      const b = it.flashcard || it.book || it;
+      const id = String(b.id || it.id || '');
+      if (!id || seenNote.has(`extra_${id}`)) return;
+      seenNote.add(`extra_${id}`);
+      mergedNotes.push({
+        id,
+        title: b.title || b.front || b.name || 'Bookmarked Card / Book',
+        subject: it.flashcard ? 'Flashcard Bookmark' : 'Book Bookmark',
+        url: b.pdf_url || b.file || b.url || '',
+        pageCount: b.page_count || ''
+      });
+    });
     serverNotes = mergedNotes;
 
     const mergedTests = [];
-    if (qbRes.status === 'fulfilled' && qbRes.value.ok) {
-      const qJson = await qbRes.value.json().catch(() => ({}));
-      const items = qJson?.data || qJson?.results || (Array.isArray(qJson) ? qJson : []);
-      if (Array.isArray(items)) {
-        items.forEach(it => {
-          const q = it.question_bank || it.question || it;
-          mergedTests.push({
-            id: String(q.id || it.id),
-            title: q.title || q.name || 'Question Bank',
-            category: q.category || q.subject || 'QBank',
-            questions: q.question_count || q.questions_count || 100,
-            duration: q.duration || 'Practice'
-          });
-        });
-      }
-    }
+    const seenTest = new Set();
+    [...qCms, ...qBatch].forEach(it => {
+      const q = it.question_bank || it.question || it;
+      const id = String(q.id || it.id || '');
+      if (!id || seenTest.has(`q_${id}`)) return;
+      seenTest.add(`q_${id}`);
+      mergedTests.push({
+        id,
+        title: q.title || q.question_text || q.name || 'Question Bank',
+        category: q.category || q.subject || 'QBank',
+        questions: q.question_count || q.questions_count || 100,
+        duration: q.duration || 'Practice'
+      });
+    });
 
-    if (testRes.status === 'fulfilled' && testRes.value.ok) {
-      const tJson = await testRes.value.json().catch(() => ({}));
-      const items = tJson?.data || tJson?.results || (Array.isArray(tJson) ? tJson : []);
-      if (Array.isArray(items)) {
-        items.forEach(it => {
-          const t = it.test || it;
-          mergedTests.push({
-            id: String(t.id || it.id),
-            title: t.title || t.name || 'Mock Test',
-            category: t.category || t.type || 'Test Series',
-            questions: t.total_questions || t.question_count || 100,
-            duration: t.duration || '120 mins'
-          });
-        });
-      }
-    }
+    [...tCms, ...tBatch].forEach(it => {
+      const t = it.test || it;
+      const id = String(t.id || it.id || '');
+      if (!id || seenTest.has(`t_${id}`)) return;
+      seenTest.add(`t_${id}`);
+      mergedTests.push({
+        id,
+        title: t.title || t.name || 'Mock Test',
+        category: t.category || t.type || 'Test Series',
+        questions: t.total_questions || t.question_count || 100,
+        duration: t.duration || '120 mins'
+      });
+    });
     serverTests = mergedTests;
 
     renderSavedLectures();
@@ -415,9 +444,13 @@ async function loadLectureStream(rec) {
   const videoUrl = rec.url || rec.videoUrl;
   const token = getRealAccessToken();
   if (!token && !videoUrl) {
-    if (errDesc) errDesc.textContent = 'Log in with your mobile number to watch saved classes and video lectures.';
-    if (recordingRetryBtn) {
-      recordingRetryBtn.textContent = 'Log in with Number';
+    recordingViewer?.classList.add('hide');
+    document.body.classList.remove('modal-open');
+    if (typeof window.__nnlPromptSignIn === 'function') {
+      await window.__nnlPromptSignIn('Sign In to Watch Video', 'Log in with your mobile number to watch saved classes and video lectures.');
+    } else if (recordingRetryBtn) {
+      if (errDesc) errDesc.textContent = 'Log in with your mobile number to watch saved classes and video lectures.';
+      recordingRetryBtn.textContent = 'Log out & Sign in';
       recordingRetryBtn.style.display = 'inline-flex';
       recordingRetryBtn.onclick = () => {
         clearGuestFlags();

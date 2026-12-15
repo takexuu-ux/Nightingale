@@ -13,7 +13,7 @@
         -webkit-touch-callout: none !important;
       }
       html[data-theme="light"], html[data-theme="light"] body {
-        background-color: #f6f4fa !important;
+        background-color: transparent !important;
       }
       #apk-ambient-bg {
         position: fixed !important;
@@ -26,7 +26,7 @@
         background-size: cover !important;
         background-position: center center !important;
         background-repeat: no-repeat !important;
-        z-index: -10 !important;
+        z-index: 0 !important;
         pointer-events: none !important;
         transform: translateZ(0) !important;
       }
@@ -401,6 +401,10 @@
                 <button type="submit" id="send-otp-btn" class="btn btn-primary">
                   <span>Request OTP</span>
                 </button>
+                <label class="apk-auto-otp-row" for="auto-otp-checkbox" style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;cursor:pointer;font-size:12px;font-weight:600;color:var(--text-secondary);">
+                  <input type="checkbox" id="auto-otp-checkbox" checked style="accent-color:#8E74E5;width:15px;height:15px;cursor:pointer;margin:0;" />
+                  <span>Auto-login when OTP arrives</span>
+                </label>
               </form>
 
               <!-- Guest Open Access Option -->
@@ -435,11 +439,11 @@
                     <!-- The 6 OTP Boxes with running laser border glow -->
                     <div id="otp-boxes-container" class="otp-boxes-container">
                       <input type="text" class="otp-box" maxlength="6" inputmode="numeric" pattern="[0-9]*" data-idx="0" autocomplete="one-time-code" spellcheck="false" autocorrect="off" autocapitalize="off" style="--i:0;" />
-                      <input type="text" class="otp-box" maxlength="6" inputmode="numeric" pattern="[0-9]*" data-idx="1" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" style="--i:1;" />
-                      <input type="text" class="otp-box" maxlength="6" inputmode="numeric" pattern="[0-9]*" data-idx="2" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" style="--i:2;" />
-                      <input type="text" class="otp-box" maxlength="6" inputmode="numeric" pattern="[0-9]*" data-idx="3" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" style="--i:3;" />
-                      <input type="text" class="otp-box" maxlength="6" inputmode="numeric" pattern="[0-9]*" data-idx="4" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" style="--i:4;" />
-                      <input type="text" class="otp-box" maxlength="6" inputmode="numeric" pattern="[0-9]*" data-idx="5" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off" style="--i:5;" />
+                      <input type="text" class="otp-box" maxlength="6" inputmode="numeric" pattern="[0-9]*" data-idx="1" autocomplete="one-time-code" spellcheck="false" autocorrect="off" autocapitalize="off" style="--i:1;" />
+                      <input type="text" class="otp-box" maxlength="6" inputmode="numeric" pattern="[0-9]*" data-idx="2" autocomplete="one-time-code" spellcheck="false" autocorrect="off" autocapitalize="off" style="--i:2;" />
+                      <input type="text" class="otp-box" maxlength="6" inputmode="numeric" pattern="[0-9]*" data-idx="3" autocomplete="one-time-code" spellcheck="false" autocorrect="off" autocapitalize="off" style="--i:3;" />
+                      <input type="text" class="otp-box" maxlength="6" inputmode="numeric" pattern="[0-9]*" data-idx="4" autocomplete="one-time-code" spellcheck="false" autocorrect="off" autocapitalize="off" style="--i:4;" />
+                      <input type="text" class="otp-box" maxlength="6" inputmode="numeric" pattern="[0-9]*" data-idx="5" autocomplete="one-time-code" spellcheck="false" autocorrect="off" autocapitalize="off" style="--i:5;" />
                     </div>
 
                     <!-- Single Merged Box with Green Tick (Screenshot 5) -->
