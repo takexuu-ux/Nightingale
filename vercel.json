@@ -28,6 +28,10 @@
       "destination": "/api/proxy"
     },
     {
+      "source": "/api/:path*/",
+      "destination": "/api/proxy?__proxy_path=:path*"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api/proxy?__proxy_path=:path*"
     },

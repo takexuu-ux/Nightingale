@@ -173,7 +173,8 @@ function syncHamburgerVisibility() {
     document.documentElement.classList.contains('apk-side-open');
   const isAuth = document.body.classList.contains('apk-is-auth');
   const isSaarthi = document.body.classList.contains('saarthi-page');
-  if (panelOpen || isAuth || isSaarthi) {
+  const isClassroom = document.body.classList.contains('in-classroom');
+  if (panelOpen || isAuth || isSaarthi || isClassroom) {
     ham.style.setProperty('display', 'none', 'important');
     ham.style.setProperty('visibility', 'hidden', 'important');
     ham.style.setProperty('opacity', '0', 'important');

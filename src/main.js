@@ -1611,10 +1611,22 @@ async function joinEmbeddedClassroom(classId, title, instructorName) {
 
     let isRenderAwake = await checkRenderAwake(2000);
 
+    const revealIframeOnLoad = () => {
+      let revealed = false;
+      const reveal = () => {
+        if (revealed) return;
+        revealed = true;
+        classroomIframe.classList.remove('hide');
+      };
+      classroomIframe.onload = reveal;
+      setTimeout(reveal, 6000);
+    };
+
     if (isRenderAwake) {
       console.log('Render proxy is responsive. Loading Zoom Web Client in proxy iframe:', zoomWebLink);
+      classroomIframe.classList.add('hide');
+      revealIframeOnLoad();
       classroomIframe.src = zoomWebLink;
-      classroomIframe.classList.remove('hide');
     } else {
       console.log('Render proxy waking up in background. Keeping clean Nightingale backdrop active...');
       if (connectingSubtitle) {
@@ -1632,8 +1644,8 @@ async function joinEmbeddedClassroom(classId, title, instructorName) {
           if (connectingSubtitle) {
             connectingSubtitle.textContent = 'Connecting to Live Classroom...';
           }
+          revealIframeOnLoad();
           classroomIframe.src = zoomWebLink;
-          classroomIframe.classList.remove('hide');
         }
       }, 2000);
     }
@@ -3179,10 +3191,12 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
     try {
       return await fetch(endpointUrl, {
         method: 'GET',
+        cache: 'no-store',
         headers: {
           'Authorization': `Bearer ${activeTk}`,
           'Accept': 'application/json',
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-cache, no-store'
         },
         signal: controller.signal
       });
@@ -3257,20 +3271,22 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
 
       const freshClasses = mergedClasses;
 
-      const nextSig = `${activeBatch}|${activeTab}|${JSON.stringify(freshClasses)}`;
-      classesData = freshClasses;
+      if (freshClasses.length > 0 || !Array.isArray(classesData) || classesData.length === 0) {
+        classesData = freshClasses;
+        // Save to persistent cache so future logins load in 0ms!
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify(freshClasses));
+          localStorage.setItem('nnl_fallback_classes', JSON.stringify(freshClasses));
+        } catch (e) {}
+      }
 
-      // Save to persistent cache so future logins load in 0ms!
-      try {
-        localStorage.setItem(cacheKey, JSON.stringify(freshClasses));
-        localStorage.setItem('nnl_fallback_classes', JSON.stringify(freshClasses));
-      } catch (e) {}
+      const nextSig = `${activeBatch}|${activeTab}|${JSON.stringify(classesData)}`;
 
       if (activeTab === 'subjects' || activeTab === 'notes' || activeTab === 'tests') {
         return;
       }
 
-      if (!isSilent || !classesFetched || nextSig !== lastRenderedDashboardSig) {
+      if (isManualRefresh || !isSilent || !classesFetched || nextSig !== lastRenderedDashboardSig) {
         lastRenderedDashboardSig = nextSig;
         renderBatchSelector();
         renderClasses(classesData);

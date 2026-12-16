@@ -13612,3 +13612,116 @@ body:has(#tests-detail-view:not(.hide)) .notes-hero-header {
   font-size: 11px !important;
   padding: 4px 10px !important;
 }
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   LIVE ZOOM CLASSROOM & VIDEO PLAYER: ZERO HEADER / CONTROL OVERLAP ON PHONE
+   ══════════════════════════════════════════════════════════════════════════════ */
+body.in-classroom #apk-hamburger-btn,
+body.in-classroom .apk-hamburger-btn {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.recording-viewer-meta {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+
+#classroom-viewer .classroom-header {
+  height: calc(50px + env(safe-area-inset-top, 0px)) !important;
+  min-height: 50px !important;
+  max-height: none !important;
+  padding: env(safe-area-inset-top, 0px) 12px 0 12px !important;
+  gap: 8px !important;
+  box-sizing: border-box !important;
+}
+
+#classroom-viewer .classroom-header-left {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  gap: 8px !important;
+}
+
+#classroom-viewer .classroom-meta {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  gap: 8px !important;
+}
+
+#classroom-viewer #classroom-title {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#classroom-viewer .classroom-header-right {
+  flex: 0 0 auto !important;
+  gap: 6px !important;
+}
+
+#classroom-viewer .classroom-content {
+  flex: 1 1 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+}
+
+#classroom-viewer .player-viewport {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+}
+
+@media (max-width: 768px) {
+  #classroom-viewer .classroom-header {
+    padding: env(safe-area-inset-top, 0px) 10px 0 10px !important;
+  }
+
+  #classroom-viewer .instructor-pill-box,
+  #classroom-viewer #close-classroom-btn span,
+  #classroom-viewer #header-fullscreen-btn span,
+  #classroom-viewer #zoom-passcode-display span {
+    display: none !important;
+  }
+
+  #classroom-viewer #close-classroom-btn,
+  #classroom-viewer #header-fullscreen-btn,
+  #classroom-viewer #zoom-passcode-display {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    max-width: 34px !important;
+    padding: 0 !important;
+    border-radius: 10px !important;
+    flex-shrink: 0 !important;
+  }
+
+  #classroom-viewer #classroom-title {
+    font-size: 13.5px !important;
+  }
+
+  #classroom-viewer #zoom-fallback-btn {
+    height: 34px !important;
+    padding: 0 10px !important;
+    border-radius: 10px !important;
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+    white-space: nowrap !important;
+    background: linear-gradient(135deg, #8E74E5, #6C4FD6) !important;
+    border-color: rgba(167, 139, 250, 0.5) !important;
+    color: #ffffff !important;
+  }
+
+  #classroom-viewer .classroom-connecting-card {
+    padding: 20px 18px !important;
+    margin: 0 8px !important;
+  }
+}
