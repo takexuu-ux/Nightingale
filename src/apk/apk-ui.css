@@ -13617,11 +13617,41 @@ body:has(#tests-detail-view:not(.hide)) .notes-hero-header {
    LIVE ZOOM CLASSROOM & VIDEO PLAYER: ZERO HEADER / CONTROL OVERLAP ON PHONE
    ══════════════════════════════════════════════════════════════════════════════ */
 body.in-classroom #apk-hamburger-btn,
-body.in-classroom .apk-hamburger-btn {
+body.in-classroom .apk-hamburger-btn,
+body.in-classroom .cyber-tweaks-widget {
   display: none !important;
   visibility: hidden !important;
   opacity: 0 !important;
   pointer-events: none !important;
+}
+
+/* Guarantee connecting card CTA buttons are bright & readable in BOTH Light and Dark themes */
+#classroom-viewer .classroom-connecting-card .btn-header-action,
+[data-theme="light"] #classroom-viewer .classroom-connecting-card .btn-header-action {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  color: #F8FAFC !important;
+}
+
+#classroom-viewer .classroom-connecting-card .btn-header-action svg,
+[data-theme="light"] #classroom-viewer .classroom-connecting-card .btn-header-action svg {
+  color: #FFFFFF !important;
+  stroke: #FFFFFF !important;
+}
+
+#classroom-viewer #connecting-zoom-app-btn,
+[data-theme="light"] #classroom-viewer #connecting-zoom-app-btn,
+#classroom-viewer #zoom-fallback-btn,
+[data-theme="light"] #classroom-viewer #zoom-fallback-btn {
+  background: linear-gradient(135deg, #8E74E5, #6C4FD6) !important;
+  border-color: rgba(167, 139, 250, 0.55) !important;
+  color: #FFFFFF !important;
+}
+
+#classroom-viewer #zoom-fallback-btn svg,
+[data-theme="light"] #classroom-viewer #zoom-fallback-btn svg {
+  color: #FFFFFF !important;
+  stroke: #FFFFFF !important;
 }
 
 .recording-viewer-meta {

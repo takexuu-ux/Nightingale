@@ -1609,7 +1609,7 @@ async function joinEmbeddedClassroom(classId, title, instructorName) {
       }
     }
 
-    let isRenderAwake = await checkRenderAwake(2000);
+    let isRenderAwake = await checkRenderAwake(1500);
 
     const revealIframeOnLoad = () => {
       let revealed = false;
@@ -1619,8 +1619,13 @@ async function joinEmbeddedClassroom(classId, title, instructorName) {
         classroomIframe.classList.remove('hide');
       };
       classroomIframe.onload = reveal;
-      setTimeout(reveal, 6000);
+      setTimeout(reveal, 4500);
     };
+
+    if (window.__nnlClassroomPollTimer) {
+      clearInterval(window.__nnlClassroomPollTimer);
+      window.__nnlClassroomPollTimer = null;
+    }
 
     if (isRenderAwake) {
       console.log('Render proxy is responsive. Loading Zoom Web Client in proxy iframe:', zoomWebLink);
@@ -1630,24 +1635,25 @@ async function joinEmbeddedClassroom(classId, title, instructorName) {
     } else {
       console.log('Render proxy waking up in background. Keeping clean Nightingale backdrop active...');
       if (connectingSubtitle) {
-        connectingSubtitle.textContent = 'Waking up secure classroom server in background (~15s)...';
+        connectingSubtitle.textContent = 'Waking classroom server... or tap Launch in Zoom App below to join instantly.';
       }
       classroomIframe.src = 'about:blank';
       classroomIframe.classList.add('hide');
 
       let wakePollCount = 0;
-      const pollInterval = setInterval(async () => {
+      window.__nnlClassroomPollTimer = setInterval(async () => {
         wakePollCount++;
-        const awake = await checkRenderAwake(2500);
-        if (awake || wakePollCount >= 25) {
-          clearInterval(pollInterval);
+        const awake = await checkRenderAwake(1800);
+        if (awake || wakePollCount >= 3) {
+          clearInterval(window.__nnlClassroomPollTimer);
+          window.__nnlClassroomPollTimer = null;
           if (connectingSubtitle) {
             connectingSubtitle.textContent = 'Connecting to Live Classroom...';
           }
           revealIframeOnLoad();
           classroomIframe.src = zoomWebLink;
         }
-      }, 2000);
+      }, 1500);
     }
 
     // Update and show passcode display button in the header
@@ -1706,6 +1712,10 @@ async function joinEmbeddedClassroom(classId, title, instructorName) {
 
 // Disconnect from Zoom and exit viewer
 async function exitClassroom() {
+  if (window.__nnlClassroomPollTimer) {
+    clearInterval(window.__nnlClassroomPollTimer);
+    window.__nnlClassroomPollTimer = null;
+  }
   stopTimelineCaptureLoop();
   stopClassroomMonitorLoop();
   currentMeetingId = '';
@@ -8347,10 +8357,7 @@ document.addEventListener('mousemove', (e) => {
 
 // Ping Render proxy server to wake it up from sleep mode asynchronously on load
 (function wakeUpRenderProxy() {
-  console.log('[Render Wakeup] Pinging Render proxy to spin it up...');
-  fetch('https://nightingale-9n2c.onrender.com/', { mode: 'no-cors', cache: 'no-store' })
-    .then(() => console.log('[Render Wakeup] Ping request sent successfully.'))
-    .catch((err) => console.warn('[Render Wakeup] Ping failed:', err.message));
+  fetch('https://nightingale-9n2c.onrender.com/health', { cache: 'no-store' }).catch(() => {});
 })();
 
 
