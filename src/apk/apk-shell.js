@@ -311,6 +311,11 @@ function buildSidePanel() {
           <span class="apk-menu-txt">Brochure &amp; Timetable</span>
           <svg class="apk-menu-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
         </button>
+        <button type="button" id="apk-side-refresh-btn" class="apk-menu-row">
+          <span class="apk-menu-ic">${NAV_ICONS.refresh}</span>
+          <span class="apk-menu-txt">Refresh Data</span>
+          <svg class="apk-menu-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
       </div>
 
       <!-- Compact Companion Row + Picker -->
@@ -416,6 +421,18 @@ function buildSidePanel() {
       window.__nnlOpenBrochure();
     } else {
       window.location.href = '/notes.html?openBrochure=1';
+    }
+  });
+
+  // Refresh Data inside Side Panel (works on Desktop Web, Tablet & APK)
+  panel.querySelector('#apk-side-refresh-btn')?.addEventListener('click', () => {
+    closeSidePanel();
+    if (typeof window.__nnlTriggerPullRefresh === 'function') {
+      window.__nnlTriggerPullRefresh();
+    } else if (typeof window.__nnlPullRefresh === 'function') {
+      Promise.resolve(window.__nnlPullRefresh());
+    } else {
+      window.location.reload();
     }
   });
 

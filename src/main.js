@@ -3208,22 +3208,13 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
   activeDashboardFetchPromise = (async () => {
     try {
       const currentBatchId = getApiBatchId(activeBatch);
-      const candidateUrls = activeTab === 'recordings'
-        ? [
-            `${API_BASE}/cms/v2/live_classes_recordings/?batch=${currentBatchId}`,
-            `${API_BASE}/cms/v2/live_classes_recordings/`
-          ]
-        : [
-            `${API_BASE}/cms/v2/live_classes/live_upcoming_past_classes/?batch=${currentBatchId}`,
-            `${API_BASE}/cms/v2/live_classes/upcoming_classes/?batch=${currentBatchId}`,
-            `${API_BASE}/cms/v2/live_classes/?batch=${currentBatchId}&page_size=200`,
-            `${API_BASE}/cms/v2/live_classes/?page_size=200`
-          ];
+      const batchSet = new Set([currentBatchId, 103, 104, 8, 69]);
 
       let activeToken = token;
       const mergedClasses = [];
       const mergedKeys = new Set();
       let loadedAny = false;
+      let sawAuthFailure = false;
 
       const addExtracted = (arr) => {
         for (const c of arr) {
@@ -3235,8 +3226,7 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
         }
       };
 
-      let sawAuthFailure = false;
-      const tryUrl = async (url) => {
+      const tryUrl = async (url, { checkLastPage = false } = {}) => {
         let response = await fetchClassesEndpoint(url, activeToken, 15000);
         if (await shouldRefreshForResponse(response)) {
           const refreshed = await refreshAccessToken();
@@ -3244,8 +3234,8 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
             activeToken = getRealAccessToken() || localStorage.getItem('nnl_access_token') || activeToken;
             response = await fetchClassesEndpoint(url, activeToken, 15000);
           } else {
-            sawAuthFailure = sawAuthFailure || response.status === 401;
-            return { aborted: false };
+            sawAuthFailure = true;
+            return null;
           }
         }
         if (response && response.ok) {
@@ -3253,15 +3243,70 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
           if (json) {
             loadedAny = true;
             addExtracted(extractClassesArray(json));
+            if (checkLastPage && json.max_pages && Number(json.max_pages) > 1) {
+              const sep = url.includes('?') ? '&' : '?';
+              const lastRes = await fetchClassesEndpoint(`${url}${sep}page=${json.max_pages}`, activeToken, 12000).catch(() => null);
+              if (lastRes && lastRes.ok) {
+                const lastJson = await lastRes.json().catch(() => null);
+                if (lastJson) addExtracted(extractClassesArray(lastJson));
+              }
+            }
+            return json;
           }
         }
-        return { aborted: false };
+        return null;
       };
 
-      await Promise.allSettled(candidateUrls.map((u) => tryUrl(u)));
-      if (!loadedAny && sawAuthFailure && !isGuest && navigator.onLine !== false) {
+      if (activeTab === 'recordings') {
+        const recUrls = [
+          `${API_BASE}/cms/v2/live_classes_recordings/?batch=${currentBatchId}`,
+          `${API_BASE}/cms/v2/live_classes_recordings/`
+        ];
+        await Promise.allSettled(recUrls.map((u) => tryUrl(u)));
+      } else {
+        // Discover active/purchased batches on the user's account first so no live Zoom batch is missed
+        try {
+          const bRes = await fetchClassesEndpoint(`${API_BASE}/cms/batches/`, activeToken, 10000);
+          if (bRes && bRes.ok) {
+            loadedAny = true;
+            const bJson = await bRes.json().catch(() => null);
+            const bList = bJson?.data || bJson?.results || (Array.isArray(bJson) ? bJson : []);
+            if (Array.isArray(bList)) {
+              for (const b of bList) {
+                if (b && b.id && (b.is_purchased || b.is_active || Number(b.id) >= 100)) {
+                  if (batchSet.size < 8) batchSet.add(Number(b.id));
+                }
+              }
+            }
+          } else if (await shouldRefreshForResponse(bRes)) {
+            const refreshed = await refreshAccessToken();
+            if (refreshed) {
+              activeToken = getRealAccessToken() || localStorage.getItem('nnl_access_token') || activeToken;
+            } else {
+              sawAuthFailure = true;
+            }
+          }
+        } catch {}
+
+        const candidateUrls = [];
+        for (const bid of batchSet) {
+          candidateUrls.push(`${API_BASE}/cms/v2/live_classes/live_upcoming_past_classes/?batch=${bid}`);
+          candidateUrls.push(`${API_BASE}/cms/v2/live_classes/upcoming_classes/?batch=${bid}`);
+        }
+        candidateUrls.push(`${API_BASE}/cms/v2/live_classes/?batch=${currentBatchId}&page_size=200`);
+        candidateUrls.push(`${API_BASE}/cms/v2/live_classes/?page_size=200`);
+
+        await Promise.allSettled(
+          candidateUrls.map((u, idx) => tryUrl(u, { checkLastPage: idx === candidateUrls.length - 1 }))
+        );
+      }
+
+      if (!loadedAny && sawAuthFailure) {
+        window.__nnlDashboardAuthExpired = true;
         clearAlert();
-        handleLogout();
+        if (activeTab === 'live') {
+          renderHomeDateCalendar(getPoolForLive(classesData), false);
+        }
         return;
       }
 
@@ -3269,6 +3314,7 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
         throw new Error('Failed to load classes from server.');
       }
 
+      window.__nnlDashboardAuthExpired = false;
       const freshClasses = mergedClasses;
 
       if (freshClasses.length > 0 || !Array.isArray(classesData) || classesData.length === 0) {
@@ -3464,6 +3510,11 @@ function getPoolForLive(classes) {
   let poolForLive = dedupedClasses.filter(c => doesClassMatchBatch(c, activeBatch));
   const nowCheck = new Date();
   const startOfToday = new Date(nowCheck.getFullYear(), nowCheck.getMonth(), nowCheck.getDate());
+  const startOfWindow = new Date(startOfToday);
+  startOfWindow.setDate(startOfWindow.getDate() - 8);
+  const endOfWindow = new Date(startOfToday);
+  endOfWindow.setDate(endOfWindow.getDate() + 9);
+
   const poolHasActiveOrToday = poolForLive.some(c => {
     const dt = parseApiDate(c.start || c.startTime || '');
     return (!isNaN(dt.getTime()) && dt >= startOfToday) || String(c.status || '').toLowerCase() === 'live';
@@ -3476,6 +3527,19 @@ function getPoolForLive(classes) {
     });
     if (liveOrFutureAny.length > 0) {
       poolForLive = [...liveOrFutureAny, ...poolForLive];
+    }
+  }
+  const poolHasWindowClasses = poolForLive.some(c => {
+    const dt = parseApiDate(c.start || c.startTime || '');
+    return !isNaN(dt.getTime()) && dt >= startOfWindow && dt <= endOfWindow;
+  });
+  if (!poolHasWindowClasses) {
+    const windowAny = dedupedClasses.filter(c => {
+      const dt = parseApiDate(c.start || c.startTime || '');
+      return !isNaN(dt.getTime()) && dt >= startOfWindow && dt <= endOfWindow;
+    });
+    if (windowAny.length > 0) {
+      poolForLive = [...windowAny, ...poolForLive];
     }
   }
   if (poolForLive.length === 0) {
@@ -3627,15 +3691,19 @@ function renderHomeDateCalendar(poolClasses, isLoading = false) {
       if (emptyState) {
         emptyState.classList.remove('hide');
         const isGuestViewer = !getRealAccessToken();
-        emptyState.classList.toggle('apk-guest-compact', isGuestViewer);
+        const isAuthExpired = Boolean(window.__nnlDashboardAuthExpired);
+        const needsSignIn = isGuestViewer || isAuthExpired;
+        emptyState.classList.toggle('apk-guest-compact', needsSignIn);
         const emptyTitle = emptyState.querySelector('.apk-empty-title');
         if (emptyTitle) {
-          emptyTitle.textContent = isGuestViewer
-            ? 'Sign in with mobile number for live classes'
-            : (isToday ? 'No classes scheduled for today' : `No lectures scheduled on ${dayNames[targetDate.getDay()]}, ${targetDate.getDate()} ${monthNames[targetDate.getMonth()]}`);
+          emptyTitle.textContent = isAuthExpired
+            ? 'Session expired — sign in again for live classes'
+            : (isGuestViewer
+              ? 'Sign in with mobile number for live classes'
+              : (isToday ? 'No classes scheduled for today' : `No lectures scheduled on ${dayNames[targetDate.getDay()]}, ${targetDate.getDate()} ${monthNames[targetDate.getMonth()]}`));
         }
         let guestBtn = emptyState.querySelector('.apk-guest-login-btn');
-        if (isGuestViewer) {
+        if (needsSignIn) {
           if (!guestBtn) {
             guestBtn = document.createElement('button');
             guestBtn.type = 'button';
@@ -5751,19 +5819,20 @@ if (tabTests) {
 
 // Refetch button & pull-down-to-refresh handler (spins ONLY the indicator, no screen-blocking animation)
 window.__nnlPullRefresh = () => loadDashboard(true, true);
-if (refetchBtn) {
-  refetchBtn.addEventListener('click', () => {
-    refetchBtn.classList.add('spinning');
-    refetchBtn.disabled = true;
+[refetchBtn, document.getElementById('home-web-refresh-btn')].forEach((btnEl) => {
+  if (!btnEl) return;
+  btnEl.addEventListener('click', () => {
+    btnEl.classList.add('spinning');
+    btnEl.disabled = true;
     const minSpinPromise = new Promise(resolve => setTimeout(resolve, 600));
     loadDashboard(true, true).finally(() => {
       minSpinPromise.finally(() => {
-        refetchBtn.classList.remove('spinning');
-        refetchBtn.disabled = false;
+        btnEl.classList.remove('spinning');
+        btnEl.disabled = false;
       });
     });
   });
-}
+});
 
 // Header logo click handler (act as Home/Refresh button)
 const headerLogo = document.getElementById('header-logo');

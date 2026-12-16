@@ -13725,3 +13725,44 @@ body.in-classroom .apk-hamburger-btn {
     margin: 0 8px !important;
   }
 }
+
+/* ── Home Date Status Bar + Web/Desktop Refresh Pill Button ── */
+#apk-date-status-bar:not(.hide),
+.apk-date-status-bar:not(.hide) {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  width: auto !important;
+  margin: 10px auto 0 auto !important;
+}
+
+#apk-selected-date-label,
+.apk-date-heading {
+  width: auto !important;
+  text-align: center !important;
+}
+
+.home-refresh-icon-btn {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  border-radius: 999px;
+  border: 1px solid rgba(167, 139, 250, 0.34);
+  background: rgba(142, 116, 229, 0.16);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.home-refresh-icon-btn:hover {
+  background: rgba(142, 116, 229, 0.28);
+}
+
+.home-refresh-icon-btn.spinning svg {
+  animation: apkPtrSpin 0.65s linear infinite;
+}
