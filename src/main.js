@@ -3054,11 +3054,13 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
     return;
   }
 
-  // 1. Try to load from local storage cache instantly (Stale-While-Revalidate with global fallback)
-  const cacheKey = `nnl_cache_live_classes_${activeTab}`;
+  // 1. Try to load from batch-scoped local storage cache instantly (Stale-While-Revalidate)
+  const activeBatchIdForCache = getApiBatchId(activeBatch);
+  const cacheKey = `nnl_cache_live_classes_v2_${activeTab}_${activeBatchIdForCache}`;
+  const fallbackCacheKey = `nnl_fallback_classes_v2_${activeBatchIdForCache}`;
   let cachedDataStr = localStorage.getItem(cacheKey);
   if (!cachedDataStr && activeTab === 'live') {
-    cachedDataStr = localStorage.getItem('nnl_fallback_classes') || localStorage.getItem('nnl_cache_live_classes_live') || localStorage.getItem('nnl_cache_live_classes_upcoming');
+    cachedDataStr = localStorage.getItem(fallbackCacheKey) || localStorage.getItem(`nnl_cache_live_classes_v2_live_${activeBatchIdForCache}`) || localStorage.getItem(`nnl_cache_live_classes_v2_upcoming_${activeBatchIdForCache}`);
   }
 
   // For the Live/Home tab: Immediately render the Resume Lecture card and Date Calendar
@@ -3313,8 +3315,7 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
           candidateReqs.push({ url: `${API_BASE}/cms/v2/live_classes/live_upcoming_past_classes/?batch=${bid}`, sourceBatchId: bid });
           candidateReqs.push({ url: `${API_BASE}/cms/v2/live_classes/upcoming_classes/?batch=${bid}`, sourceBatchId: bid });
         }
-        candidateReqs.push({ url: `${API_BASE}/cms/v2/live_classes/?batch=${currentBatchId}&page_size=200`, sourceBatchId: currentBatchId });
-        candidateReqs.push({ url: `${API_BASE}/cms/v2/live_classes/?page_size=200`, sourceBatchId: null, checkLastPage: true });
+        candidateReqs.push({ url: `${API_BASE}/cms/v2/live_classes/?batch=${currentBatchId}&page_size=200`, sourceBatchId: currentBatchId, checkLastPage: true });
 
         await Promise.allSettled(
           candidateReqs.map((req) => tryUrl(req.url, { checkLastPage: Boolean(req.checkLastPage), sourceBatchId: req.sourceBatchId }))
@@ -3339,10 +3340,10 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
 
       if (freshClasses.length > 0 || !Array.isArray(classesData) || classesData.length === 0) {
         classesData = freshClasses;
-        // Save to persistent cache so future logins load in 0ms!
+        // Save to batch-scoped persistent cache so future logins load in 0ms without cross-batch mixing!
         try {
           localStorage.setItem(cacheKey, JSON.stringify(freshClasses));
-          localStorage.setItem('nnl_fallback_classes', JSON.stringify(freshClasses));
+          localStorage.setItem(fallbackCacheKey, JSON.stringify(freshClasses));
         } catch (e) {}
       }
 
