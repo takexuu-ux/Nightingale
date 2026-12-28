@@ -513,7 +513,7 @@ function parseApiDate(dateStr) {
     formatted = formatted.replace(' ', 'T');
   }
   if (!formatted.includes(':')) {
-    return new Date(formatted);
+    return new Date(`${formatted}T00:00:00+05:30`);
   }
   return new Date(formatted + '+05:30');
 }
@@ -3218,25 +3218,33 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
   activeDashboardFetchPromise = (async () => {
     try {
       const currentBatchId = getApiBatchId(activeBatch);
-      const batchSet = new Set([currentBatchId, 103, 104, 8, 69]);
+      const batchSet = new Set([currentBatchId]);
 
       let activeToken = token;
       const mergedClasses = [];
-      const mergedKeys = new Set();
+      const mergedMap = new Map();
       let loadedAny = false;
       let sawAuthFailure = false;
 
-      const addExtracted = (arr) => {
+      const addExtracted = (arr, sourceBatchId = null) => {
         for (const c of arr) {
+          if (sourceBatchId !== null && c && !c.batch && !c.batch_id) {
+            c._sourceBatchId = Number(sourceBatchId);
+          }
           const k = c.id ? `id_${c.id}` : `t_${(c.title || c.topic || '').trim()}_${c.start || ''}`;
-          if (!mergedKeys.has(k)) {
-            mergedKeys.add(k);
+          const prev = mergedMap.get(k);
+          if (!prev) {
+            mergedMap.set(k, c);
             mergedClasses.push(c);
+          } else if (!prev.batch && !prev.batch_id && (c.batch || c.batch_id || c._sourceBatchId)) {
+            if (c.batch) prev.batch = c.batch;
+            if (c.batch_id) prev.batch_id = c.batch_id;
+            if (c._sourceBatchId) prev._sourceBatchId = c._sourceBatchId;
           }
         }
       };
 
-      const tryUrl = async (url, { checkLastPage = false } = {}) => {
+      const tryUrl = async (url, { checkLastPage = false, sourceBatchId = null } = {}) => {
         let response = await fetchClassesEndpoint(url, activeToken, 15000);
         if (await shouldRefreshForResponse(response)) {
           const refreshed = await refreshAccessToken();
@@ -3252,13 +3260,13 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
           const json = await response.json().catch(() => null);
           if (json) {
             loadedAny = true;
-            addExtracted(extractClassesArray(json));
+            addExtracted(extractClassesArray(json), sourceBatchId);
             if (checkLastPage && json.max_pages && Number(json.max_pages) > 1) {
               const sep = url.includes('?') ? '&' : '?';
               const lastRes = await fetchClassesEndpoint(`${url}${sep}page=${json.max_pages}`, activeToken, 12000).catch(() => null);
               if (lastRes && lastRes.ok) {
                 const lastJson = await lastRes.json().catch(() => null);
-                if (lastJson) addExtracted(extractClassesArray(lastJson));
+                if (lastJson) addExtracted(extractClassesArray(lastJson), sourceBatchId);
               }
             }
             return json;
@@ -3274,7 +3282,7 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
         ];
         await Promise.allSettled(recUrls.map((u) => tryUrl(u)));
       } else {
-        // Discover active/purchased batches on the user's account first so no live Zoom batch is missed
+        // Only include active/purchased batches matching the currently selected batch filter
         try {
           const bRes = await fetchClassesEndpoint(`${API_BASE}/cms/batches/`, activeToken, 10000);
           if (bRes && bRes.ok) {
@@ -3283,8 +3291,10 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
             const bList = bJson?.data || bJson?.results || (Array.isArray(bJson) ? bJson : []);
             if (Array.isArray(bList)) {
               for (const b of bList) {
-                if (b && b.id && (b.is_purchased || b.is_active || Number(b.id) >= 100)) {
-                  if (batchSet.size < 8) batchSet.add(Number(b.id));
+                if (b && b.id && (b.is_purchased || b.is_active)) {
+                  if (doesClassMatchBatch({ batch: b }, activeBatch) && batchSet.size < 4) {
+                    batchSet.add(Number(b.id));
+                  }
                 }
               }
             }
@@ -3298,16 +3308,16 @@ async function loadDashboard(isSilent = false, isManualRefresh = false) {
           }
         } catch {}
 
-        const candidateUrls = [];
+        const candidateReqs = [];
         for (const bid of batchSet) {
-          candidateUrls.push(`${API_BASE}/cms/v2/live_classes/live_upcoming_past_classes/?batch=${bid}`);
-          candidateUrls.push(`${API_BASE}/cms/v2/live_classes/upcoming_classes/?batch=${bid}`);
+          candidateReqs.push({ url: `${API_BASE}/cms/v2/live_classes/live_upcoming_past_classes/?batch=${bid}`, sourceBatchId: bid });
+          candidateReqs.push({ url: `${API_BASE}/cms/v2/live_classes/upcoming_classes/?batch=${bid}`, sourceBatchId: bid });
         }
-        candidateUrls.push(`${API_BASE}/cms/v2/live_classes/?batch=${currentBatchId}&page_size=200`);
-        candidateUrls.push(`${API_BASE}/cms/v2/live_classes/?page_size=200`);
+        candidateReqs.push({ url: `${API_BASE}/cms/v2/live_classes/?batch=${currentBatchId}&page_size=200`, sourceBatchId: currentBatchId });
+        candidateReqs.push({ url: `${API_BASE}/cms/v2/live_classes/?page_size=200`, sourceBatchId: null, checkLastPage: true });
 
         await Promise.allSettled(
-          candidateUrls.map((u, idx) => tryUrl(u, { checkLastPage: idx === candidateUrls.length - 1 }))
+          candidateReqs.map((req) => tryUrl(req.url, { checkLastPage: Boolean(req.checkLastPage), sourceBatchId: req.sourceBatchId }))
         );
       }
 
@@ -3394,15 +3404,20 @@ function doesClassMatchBatch(c, activeBatch) {
   const rawBatchTitle = (c.batch?.title || c.batch_title || c.liveClass?.batch?.title || '').toUpperCase();
   const classTitle = ((c.title || c.topic || '').toString()).toUpperCase();
   const subjectTitle = (c.subject?.title || c.subject_name || c.subject || '').toString().toUpperCase();
-  const batchId = (typeof c.batch === 'number' ? c.batch : c.batch?.id) || c.batch_id || c.liveClass?.batch?.id || c.liveClass?.batch;
+  const batchId = (typeof c.batch === 'number' ? c.batch : c.batch?.id) || c.batch_id || c.liveClass?.batch?.id || c.liveClass?.batch || c._sourceBatchId;
   const subjectId = (typeof c.subject === 'number' ? c.subject : c.subject?.id) || c.liveClass?.subject?.id;
 
   const targetBatchId = getApiBatchId(activeBatch);
-  if (batchId && Number(batchId) === targetBatchId) {
-    return true;
+  if (Array.isArray(c.batches) && c.batches.length > 0) {
+    const batchIds = c.batches.map((b) => Number(typeof b === 'number' ? b : b?.id)).filter(Boolean);
+    if (batchIds.includes(targetBatchId)) return true;
+    if (batchIds.length > 0) return false;
+  }
+  if (batchId) {
+    return Number(batchId) === targetBatchId;
   }
 
-  // Only exclude legacy static Mains records when they are not active today/live
+  // Exclude legacy static Mains records when not active today/live
   const now = new Date();
   const startDt = parseApiDate(c.start || c.startTime || '');
   const endDt = c.end || c.endTime ? parseApiDate(c.end || c.endTime) : null;
@@ -3417,7 +3432,6 @@ function doesClassMatchBatch(c, activeBatch) {
       rawBatchTitle.includes('MAINS') ||
       classTitle.includes('MAINS') ||
       subjectTitle.includes('MAINS') ||
-      Number(batchId) === 102 ||
       Number(subjectId) === 729
     )
   ) {
@@ -3433,21 +3447,21 @@ function doesClassMatchBatch(c, activeBatch) {
     return classTitle.includes('FAST');
   }
 
-  const lang = (c.language || c.lang || '').toUpperCase();
+  // Red Sapphire (Hinglish or English): exclude unrelated batch names when batchTitle is present
+  if (rawBatchTitle) {
+    if (rawBatchTitle.includes('BLUE') || rawBatchTitle.includes('FAST') || rawBatchTitle.includes('BRAHMASTRA') || rawBatchTitle.includes('PEARL')) {
+      return false;
+    }
+    const isClassEnglish = rawBatchTitle.includes('ENGLISH') || rawBatchTitle.includes('(ENG)') || classTitle.includes('ENGLISH') || classTitle.includes('(ENG)');
+    return isEnglishTarget ? isClassEnglish : !isClassEnglish;
+  }
 
-  // 1. Explicit language field if present
+  const lang = (c.language || c.lang || '').toUpperCase();
   if (lang) {
     if (isEnglishTarget) return lang.includes('ENG');
     return lang.includes('HING') || lang.includes('HIN');
   }
 
-  // 2. Batch title check
-  if (rawBatchTitle) {
-    const isClassEnglish = rawBatchTitle.includes('ENGLISH') || rawBatchTitle.includes('(ENG)') || classTitle.includes('ENGLISH') || classTitle.includes('(ENG)');
-    return isEnglishTarget ? isClassEnglish : !isClassEnglish;
-  }
-
-  // 3. Fallback title keywords check
   const isClassEnglish = classTitle.includes('ENGLISH') || classTitle.includes('(ENG)');
   return isEnglishTarget ? isClassEnglish : !isClassEnglish;
 }
@@ -3488,10 +3502,12 @@ function getPoolForLive(classes) {
     }
   }
 
-  // Always merge batch timetable classes from RED_SAPPHIRE_DATA so every date (past, today, tomorrow, and future) has its schedule!
-  if (RED_SAPPHIRE_DATA) {
+  // Merge batch timetable classes from RED_SAPPHIRE_DATA only when viewing Red Sapphire batches
+  const isRedBatch = !activeBatch || activeBatch.toUpperCase().includes('RED');
+  if (RED_SAPPHIRE_DATA && isRedBatch) {
     const isEng = Boolean(activeBatch && activeBatch.toLowerCase().includes('english'));
     const timetable = isEng ? RED_SAPPHIRE_DATA.englishSchedule : RED_SAPPHIRE_DATA.hinglishSchedule;
+    const rsBatchId = isEng ? 104 : 103;
     if (timetable && timetable.length > 0) {
       for (const item of timetable) {
         const titleStr = (item.title || '').trim().toLowerCase();
@@ -3507,6 +3523,7 @@ function getPoolForLive(classes) {
             instructor: item.faculty || item.instructor || 'NNL Faculty',
             start: item.start,
             end: item.end,
+            batch: rsBatchId,
             meetingId: item.meetingId || '814 2901 8820',
             passcode: item.passcode || '992026',
             vdoCipherId: item.vdoCipherId || '',
@@ -3517,44 +3534,7 @@ function getPoolForLive(classes) {
     }
   }
 
-  let poolForLive = dedupedClasses.filter(c => doesClassMatchBatch(c, activeBatch));
-  const nowCheck = new Date();
-  const startOfToday = new Date(nowCheck.getFullYear(), nowCheck.getMonth(), nowCheck.getDate());
-  const startOfWindow = new Date(startOfToday);
-  startOfWindow.setDate(startOfWindow.getDate() - 8);
-  const endOfWindow = new Date(startOfToday);
-  endOfWindow.setDate(endOfWindow.getDate() + 9);
-
-  const poolHasActiveOrToday = poolForLive.some(c => {
-    const dt = parseApiDate(c.start || c.startTime || '');
-    return (!isNaN(dt.getTime()) && dt >= startOfToday) || String(c.status || '').toLowerCase() === 'live';
-  });
-  if (!poolHasActiveOrToday) {
-    const liveOrFutureAny = dedupedClasses.filter(c => {
-      const dt = parseApiDate(c.start || c.startTime || '');
-      const st = String(c.status || '').toLowerCase();
-      return (!isNaN(dt.getTime()) && dt >= startOfToday) || st === 'live' || st === 'upcoming';
-    });
-    if (liveOrFutureAny.length > 0) {
-      poolForLive = [...liveOrFutureAny, ...poolForLive];
-    }
-  }
-  const poolHasWindowClasses = poolForLive.some(c => {
-    const dt = parseApiDate(c.start || c.startTime || '');
-    return !isNaN(dt.getTime()) && dt >= startOfWindow && dt <= endOfWindow;
-  });
-  if (!poolHasWindowClasses) {
-    const windowAny = dedupedClasses.filter(c => {
-      const dt = parseApiDate(c.start || c.startTime || '');
-      return !isNaN(dt.getTime()) && dt >= startOfWindow && dt <= endOfWindow;
-    });
-    if (windowAny.length > 0) {
-      poolForLive = [...windowAny, ...poolForLive];
-    }
-  }
-  if (poolForLive.length === 0) {
-    poolForLive = dedupedClasses;
-  }
+  const poolForLive = dedupedClasses.filter(c => doesClassMatchBatch(c, activeBatch));
   return poolForLive;
 }
 
@@ -4604,8 +4584,8 @@ function scheduleNotificationForClass(c) {
 
 // Helper function to create a class card element
 function createClassCard(c, isCurrentlyLive) {
-  const title = c.title || c.topic || 'Live Session';
-  const instructor = c.faculty ? (c.faculty.name || c.faculty.fullName || 'Faculty') : 'Faculty';
+  const title = (c.title || c.topic || c.name || 'Live Session').trim();
+  const instructor = (typeof c.faculty === 'string' ? c.faculty : (c.faculty?.name || c.faculty?.fullName)) || c.instructor || c.teacher?.name || c.teacher_name || 'Faculty';
   
   const startVal = c.start || c.startTime || '';
   let dateStr = c.date || '';
@@ -6054,6 +6034,7 @@ function renderBatchSelector() {
         renderRecordings();
       } else {
         renderClasses(classesData);
+        loadDashboard(true, true);
       }
     });
   });
@@ -6088,6 +6069,7 @@ function initBatchSelection() {
         renderRecordings();
       } else {
         renderClasses(classesData);
+        loadDashboard(true, true);
       }
     }
   };
