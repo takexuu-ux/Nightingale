@@ -13090,6 +13090,13 @@ main,
 
 
 /* ── Slim Minimal Home Guest Strip ── */
+.apk-date-empty-state.hide,
+.apk-date-empty-state.apk-guest-compact.hide,
+.empty-state.hide,
+.empty-state.apk-guest-compact.hide {
+  display: none !important;
+}
+
 .apk-date-empty-state.apk-guest-compact,
 .empty-state.apk-guest-compact {
   display: flex !important;
@@ -13680,13 +13687,28 @@ body.in-classroom .cyber-tweaks-widget {
   flex: 1 1 0 !important;
   min-width: 0 !important;
   overflow: hidden !important;
+  justify-content: flex-start !important;
   gap: 8px !important;
 }
 
 #classroom-viewer #classroom-title {
-  flex: 1 1 auto !important;
+  flex: 0 1 auto !important;
   min-width: 0 !important;
   max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#classroom-viewer .instructor-pill-box {
+  display: inline-flex !important;
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  max-width: 180px !important;
+  overflow: hidden !important;
+}
+
+#classroom-viewer #classroom-instructor {
   overflow: hidden !important;
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
@@ -13695,6 +13717,25 @@ body.in-classroom .cyber-tweaks-widget {
 #classroom-viewer .classroom-header-right {
   flex: 0 0 auto !important;
   gap: 6px !important;
+}
+
+#classroom-viewer #header-fullscreen-btn,
+#classroom-viewer #zoom-passcode-display,
+#classroom-viewer #zoom-fallback-btn {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  max-width: 36px !important;
+  padding: 0 !important;
+  border-radius: 10px !important;
+  gap: 0 !important;
+  flex-shrink: 0 !important;
+}
+
+#classroom-viewer #header-fullscreen-btn span,
+#classroom-viewer #zoom-passcode-display span,
+#classroom-viewer #zoom-fallback-btn span {
+  display: none !important;
 }
 
 #classroom-viewer .classroom-content {
@@ -13715,16 +13756,17 @@ body.in-classroom .cyber-tweaks-widget {
     padding: env(safe-area-inset-top, 0px) 10px 0 10px !important;
   }
 
-  #classroom-viewer .instructor-pill-box,
   #classroom-viewer #close-classroom-btn span,
   #classroom-viewer #header-fullscreen-btn span,
-  #classroom-viewer #zoom-passcode-display span {
+  #classroom-viewer #zoom-passcode-display span,
+  #classroom-viewer #zoom-fallback-btn span {
     display: none !important;
   }
 
   #classroom-viewer #close-classroom-btn,
   #classroom-viewer #header-fullscreen-btn,
-  #classroom-viewer #zoom-passcode-display {
+  #classroom-viewer #zoom-passcode-display,
+  #classroom-viewer #zoom-fallback-btn {
     width: 34px !important;
     height: 34px !important;
     min-width: 34px !important;
@@ -13734,17 +13776,17 @@ body.in-classroom .cyber-tweaks-widget {
     flex-shrink: 0 !important;
   }
 
+  #classroom-viewer .instructor-pill-box {
+    max-width: 112px !important;
+    padding: 2px 6px !important;
+    font-size: 11px !important;
+  }
+
   #classroom-viewer #classroom-title {
     font-size: 13.5px !important;
   }
 
   #classroom-viewer #zoom-fallback-btn {
-    height: 34px !important;
-    padding: 0 10px !important;
-    border-radius: 10px !important;
-    font-size: 11.5px !important;
-    font-weight: 700 !important;
-    white-space: nowrap !important;
     background: linear-gradient(135deg, #8E74E5, #6C4FD6) !important;
     border-color: rgba(167, 139, 250, 0.5) !important;
     color: #ffffff !important;

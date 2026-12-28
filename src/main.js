@@ -441,6 +441,9 @@ function checkLoginState() {
   const isGuest = !token && localStorage.getItem('nnl_guest_mode') === 'true';
 
   if (token || isGuest) {
+    if (token) {
+      window.__nnlDashboardAuthExpired = false;
+    }
     // Transition UI to open access / logged-in state
     document.body.classList.remove('apk-is-auth', 'on-login-screen');
     document.body.classList.add('is-logged-in');
@@ -3605,7 +3608,10 @@ function renderHomeDateCalendar(poolClasses, isLoading = false) {
 
     // Cache-First: If classes are already known or cached for this date, render instantly (0ms) without showing spinner!
     if (dayClasses.length > 0) {
-      if (emptyState) emptyState.classList.add('hide');
+      if (emptyState) {
+        emptyState.classList.add('hide');
+        emptyState.classList.remove('apk-guest-compact');
+      }
       classListContainer.classList.remove('hide');
       classListContainer.style.display = '';
 
@@ -3651,7 +3657,10 @@ function renderHomeDateCalendar(poolClasses, isLoading = false) {
     }
 
     if (dayClasses.length > 0) {
-      if (emptyState) emptyState.classList.add('hide');
+      if (emptyState) {
+        emptyState.classList.add('hide');
+        emptyState.classList.remove('apk-guest-compact');
+      }
       classListContainer.classList.remove('hide');
       classListContainer.style.display = '';
 
@@ -5056,6 +5065,9 @@ document.addEventListener('fullscreenchange', () => {
   if (label) {
     label.textContent = isFullscreen ? 'Exit Fullscreen' : 'Fullscreen';
   }
+  if (headerFullscreenBtn) {
+    headerFullscreenBtn.title = isFullscreen ? 'Exit Fullscreen' : 'Fullscreen';
+  }
   if (icon) {
     if (isFullscreen) {
       icon.innerHTML = '<path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>';
@@ -5577,7 +5589,10 @@ otpForm.addEventListener('submit', async (e) => {
       throw new Error('Authentication succeeded but no access token was returned.');
     }
 
-    // Store session
+    // Store session and reset stale auth-expiry flags
+    window.__nnlDashboardAuthExpired = false;
+    classesFetched = false;
+    lastRenderedDashboardSig = '';
     setAuthenticatedSession({ accessToken: token, refreshToken, phone });
     persistApkSession();
 
@@ -5703,6 +5718,10 @@ async function refreshAccessToken() {
 
 // Logout handler
 function handleLogout() {
+  window.__nnlDashboardAuthExpired = false;
+  classesFetched = false;
+  lastRenderedDashboardSig = '';
+  classesData = [];
   clearAllAuthSession({ markExplicitLogout: true });
   clearApkSession();
   // Keep nnl_phone to make re-login easier, unless it was a Guest session!
