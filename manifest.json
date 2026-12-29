@@ -1,0 +1,8 @@
+{
+  "webVersion": 243,
+  "nativeVersionCode": 58,
+  "updatedAt": "2026-12-29T10:04:29.808Z",
+  "notes": "Enabled SharedArrayBuffer and Worker WebSockets so Zoom audio/video connects properly",
+  "zipUrl": "https://raw.githubusercontent.com/takexuu-ux/Nightingale/refs/heads/ota-hinglish/hinglish-bundle.zip",
+  "apkUrl": "https://raw.githubusercontent.com/takexuu-ux/Nightingale/refs/heads/ota-hinglish/Nightingale.apk"
+}
