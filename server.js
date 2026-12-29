@@ -107,6 +107,14 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Handle silent client logs cleanly without hitting upstream NNL API
+  if (pathname === '/api/log') {
+    res.statusCode = 204;
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.end();
+    return;
+  }
+
   // Reverse proxy for upstream NNL APIs (/api/* -> https://prod-api.nnlone.com/*)
   if (pathname.startsWith('/api/')) {
     if (req.method === 'OPTIONS') {
@@ -183,8 +191,8 @@ server.on('upgrade', (req, socket, head) => {
 
   let targetHost, targetPath;
   if (pathname.startsWith('/zoom-subdomain/')) {
-    const match = pathname.match(/^\/zoom-subdomain\/([a-z0-9\-]+)(.*)/i);
-    if (match) {
+    const match = pathname.match(/^\/zoom-subdomain\/([a-z0-9.\-]+?)(\/.*|$)/i);
+    if (match && /^[a-z0-9-]+(\.[a-z0-9-]+)*$/i.test(match[1])) {
       targetHost = `${match[1]}.zoom.us`;
       targetPath = match[2] || '/';
     } else {
@@ -210,10 +218,14 @@ server.on('upgrade', (req, socket, head) => {
       `Connection: Upgrade`,
       `Sec-WebSocket-Version: ${req.headers['sec-websocket-version'] || 13}`,
       `Sec-WebSocket-Key: ${req.headers['sec-websocket-key'] || ''}`,
-      `Origin: https://${targetHost}`
+      `Origin: https://${targetHost}`,
+      `User-Agent: ${req.headers['user-agent'] || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'}`
     ];
-    
-    // Pass other headers if present
+
+    // Pass optional headers if present
+    if (req.headers['accept-language']) {
+      upgradeReq.push(`Accept-Language: ${req.headers['accept-language']}`);
+    }
     if (req.headers['sec-websocket-extensions']) {
       upgradeReq.push(`Sec-WebSocket-Extensions: ${req.headers['sec-websocket-extensions']}`);
     }

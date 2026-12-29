@@ -72,7 +72,7 @@ export default function handler(req, res) {
   // Fallback: If path/subdomain are not in query params, parse them directly from the request pathname
   if (!cleanPath) {
     if (pathname.startsWith('/zoom-subdomain/')) {
-      const match = pathname.match(/^\/zoom-subdomain\/([a-z0-9\-]+)\/(.*)/i);
+      const match = pathname.match(/^\/zoom-subdomain\/([a-z0-9.\-]+?)\/(.*)/i);
       if (match) {
         extractedSubdomain = match[1];
         cleanPath = match[2];
@@ -88,7 +88,7 @@ export default function handler(req, res) {
     try {
       const refUrl = new URL(referer);
       if (refUrl.pathname.startsWith('/zoom-subdomain/')) {
-        const match = refUrl.pathname.match(/^\/zoom-subdomain\/([a-z0-9\-]+)/i);
+        const match = refUrl.pathname.match(/^\/zoom-subdomain\/([a-z0-9.\-]+?)(?:\/|$)/i);
         if (match) {
           refererSubdomain = match[1];
         }
@@ -96,13 +96,16 @@ export default function handler(req, res) {
     } catch (e) {}
   }
 
-  let host = (subdomain || extractedSubdomain) ? `${subdomain || extractedSubdomain}.zoom.us` : 'zoom.us';
+  const rawSub = String(subdomain || extractedSubdomain || '').trim();
+  const safeSub = /^[a-z0-9-]+(\.[a-z0-9-]+)*$/i.test(rawSub) ? rawSub : '';
+  const safeRefSub = (refererSubdomain && /^[a-z0-9-]+(\.[a-z0-9-]+)*$/i.test(refererSubdomain)) ? refererSubdomain : '';
+  let host = safeSub ? `${safeSub}.zoom.us` : 'zoom.us';
 
   const isCaptcha = pathname.startsWith('/captcha-image') || pathname.startsWith('/captcha-audio') || pathname.startsWith('/captcha');
   const isCsrf = pathname.startsWith('/csrf_js') || pathname.startsWith('/csrf_data') || pathname.startsWith('/csrf');
 
   if (isCaptcha || isCsrf) {
-    host = refererSubdomain ? `${refererSubdomain}.zoom.us` : 'zoom.us';
+    host = safeRefSub ? `${safeRefSub}.zoom.us` : 'zoom.us';
     cleanPath = pathname.startsWith('/') ? pathname.slice(1) : pathname;
   }
 
@@ -160,7 +163,21 @@ export default function handler(req, res) {
 
   const INJECTED_SCRIPT = `
 (function() {
-  var PROXY_HOST = "${req.headers['host'] || 'nightingale-9n2c.onrender.com'}";
+  var PROXY_HOST = "${String(req.headers['x-forwarded-host'] || req.headers['host'] || 'nightingale-9n2c.onrender.com').split(',')[0].trim()}";
+  window.ga = window.ga || function() {};
+
+  // Ensure WebGL video canvases preserve their last rendered frame so tab/screen sharing never goes black
+  try {
+    var origGetContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function(type, attrs) {
+      if (type === 'webgl' || type === 'webgl2' || type === 'experimental-webgl') {
+        var nextAttrs = Object.assign({}, attrs || {}, { preserveDrawingBuffer: true });
+        return origGetContext.call(this, type, nextAttrs);
+      }
+      return origGetContext.call(this, type, attrs);
+    };
+  } catch (e) {}
+
   // Override alert to silent OWASP CSRFGuard warnings
   var originalAlert = window.alert;
   window.alert = function(msg) {
@@ -175,11 +192,6 @@ export default function handler(req, res) {
 
   function remoteLog(type, msg) {
     console.log('[Injected-' + type + ']', msg);
-    fetch('/api/log', {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain' },
-      body: '[Zoom-Injected-' + type + '] ' + msg
-    }).catch(function() {});
   }
 
   window.onerror = function(message, source, lineno, colno, error) {
@@ -219,28 +231,24 @@ export default function handler(req, res) {
     }
   };
 
-  // Intercept WebSocket connections to rewrite Zoom's wss:// URLs to use our proxy origin
+  // Intercept WebSocket connections to rewrite Zoom's wss:// URLs (including multi-level subdomains & ports) to our proxy origin
   var OriginalWebSocket = window.WebSocket;
   window.WebSocket = function(url, protocols) {
     remoteLog('log', 'Intercepted WebSocket connection request to: ' + url);
     var modifiedUrl = url;
-    if (typeof url === 'string') {
-      if (url.indexOf('wss://') === 0) {
-        var withoutWss = url.substring(6);
-        var slashIdx = withoutWss.indexOf('/');
-        var host = slashIdx !== -1 ? withoutWss.substring(0, slashIdx) : withoutWss;
-        var path = slashIdx !== -1 ? withoutWss.substring(slashIdx) : '';
-        
-        // Use wss:// if page is HTTPS, otherwise fall back to ws://
+    if (typeof url === 'string' && (url.indexOf('wss://') === 0 || url.indexOf('ws://') === 0)) {
+      try {
+        var parsedWs = new URL(url);
+        var host = (parsedWs.hostname || '').toLowerCase();
+        var pathAndQuery = (parsedWs.pathname || '/') + (parsedWs.search || '');
         var wsProtocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
-        
         if (host.endsWith('.zoom.us')) {
           var subdomain = host.substring(0, host.length - 8);
-          modifiedUrl = wsProtocol + PROXY_HOST + '/zoom-subdomain/' + subdomain + path;
+          modifiedUrl = wsProtocol + PROXY_HOST + '/zoom-subdomain/' + subdomain + pathAndQuery;
         } else if (host === 'zoom.us') {
-          modifiedUrl = wsProtocol + PROXY_HOST + '/zoom' + path;
+          modifiedUrl = wsProtocol + PROXY_HOST + '/zoom' + pathAndQuery;
         }
-      }
+      } catch (errWs) {}
     }
     remoteLog('log', 'Routing WebSocket connection through proxy: ' + modifiedUrl);
     try {
@@ -274,30 +282,22 @@ export default function handler(req, res) {
 
   var attempts = 0;
   var audioClicked = false;
+  var joinedAtAttempt = 0;
   var interval = setInterval(function() {
     attempts++;
 
-    // Stop pre-join automation once inside the meeting
-    var hasJoined = document.querySelector('button[class*="leave" i]') || 
-                    document.querySelector('.footer-button-base__img-layout') ||
-                    document.querySelector('.meet-layout');
-    if (hasJoined) {
-      clearInterval(interval);
-      remoteLog('log', 'Meeting UI joined. Terminating pre-join automation loop.');
-      return;
-    }
-
-    // STEP A: Check for audio join button FIRST — appears after joining, before any return
+    // STEP A: Check for audio join button FIRST — appears after joining the meeting room
     if (!audioClicked) {
-      var allPageEls = Array.from(document.querySelectorAll('button, input[type="button"], a, [role="button"], div, span'));
+      var allPageEls = Array.from(document.querySelectorAll('button, input[type="button"], [role="button"], .zm-btn'));
       var audioBtn = allPageEls.find(function(el) {
+        if (el.closest('header, nav, footer, #header_container')) return false;
         var text = (el.textContent || el.value || '').trim().toLowerCase();
         return (text.includes('join audio by computer') ||
                 text.includes('join with computer audio') ||
                 text.includes('join computer audio') ||
                 text === 'computer audio' ||
                 text.includes('audio by computer')) &&
-               el.children.length < 3;
+               el.children.length < 4;
       });
       if (audioBtn) {
         if (audioBtn.disabled || audioBtn.classList.contains('disabled') || audioBtn.getAttribute('disabled') !== null) {
@@ -324,6 +324,19 @@ export default function handler(req, res) {
           audioClicked = true;
           setTimeout(function() { clearInterval(interval); remoteLog('log', 'Audio joined. Automation complete.'); }, 4000);
         }
+        return;
+      }
+    }
+
+    // Only stop automation after meeting UI is joined AND audio button was handled (or 30s passed inside meeting)
+    var hasJoined = document.querySelector('button[class*="leave" i]') || 
+                    document.querySelector('.footer-button-base__img-layout') ||
+                    document.querySelector('.meet-layout');
+    if (hasJoined) {
+      if (!joinedAtAttempt) joinedAtAttempt = attempts;
+      if (audioClicked || (attempts - joinedAtAttempt) > 120) {
+        clearInterval(interval);
+        remoteLog('log', 'Meeting UI joined. Terminating pre-join automation loop.');
         return;
       }
     }
@@ -414,6 +427,12 @@ export default function handler(req, res) {
     var urlParams = new URLSearchParams(window.location.search);
     var urlPasscode = urlParams.get('pwd') || '';
     var urlUserName = urlParams.get('un') || urlParams.get('uname') || '';
+    if (!urlPasscode) {
+      try {
+        var ckMatch = document.cookie.match(/(?:^|;\s*)nnl_zoom_pwd=([^;]+)/);
+        if (ckMatch) urlPasscode = decodeURIComponent(ckMatch[1]);
+      } catch (e) {}
+    }
 
     if (urlPasscode) {
       sessionStorage.setItem('nnl_zoom_pwd', urlPasscode);
@@ -485,28 +504,32 @@ export default function handler(req, res) {
       }
     }
 
+    var isNavOrMarketing = function(el) {
+      return Boolean(el.closest('header, nav, footer, #header_container, #footer_container, .navbar, .nav'));
+    };
+
     var joinBtn = document.querySelector('.preview-join-button') || 
                   document.querySelector('button.preview-join-button') ||
                   document.querySelector('button#joinBtn') ||
-                  document.querySelector('button[class*="join" i]') ||
                   document.querySelector('button[id*="join" i]');
 
-    var buttons = Array.from(document.querySelectorAll('button, input[type="button"], a, [role="button"], .join-btn, #join-btn'));
+    if (joinBtn && isNavOrMarketing(joinBtn)) joinBtn = null;
+
+    var buttons = Array.from(document.querySelectorAll('button, input[type="button"], [role="button"], .join-btn, #join-btn'));
     if (!joinBtn) {
       joinBtn = buttons.find(function(btn) {
+        if (isNavOrMarketing(btn)) return false;
         var text = (btn.textContent || btn.value || '').trim().toLowerCase();
         return text === 'join' || text.includes('join meeting') || text.includes('join class') || btn.classList.contains('join-btn') || btn.id === 'join-btn';
       });
     }
 
     if (!joinBtn) {
-      var allElements = Array.from(document.querySelectorAll('button, input[type="button"], a, [role="button"], div, span'));
+      var allElements = Array.from(document.querySelectorAll('button, input[type="button"], [role="button"]'));
       joinBtn = allElements.find(function(el) {
+        if (isNavOrMarketing(el)) return false;
         var text = (el.textContent || el.value || '').trim().toLowerCase();
-        if (text === 'join' || text === 'join meeting' || text === 'join class') {
-          return el.querySelectorAll('div').length === 0;
-        }
-        return false;
+        return text === 'join' || text === 'join meeting' || text === 'join class';
       });
     }
 
@@ -600,14 +623,20 @@ export default function handler(req, res) {
       // Copy headers, stripping security/framing restrictions
       const responseHeaders = { ...proxyRes.headers };
       
-      // Strip frame-blocking headers
+      // Strip frame-blocking & media-restricting headers
       delete responseHeaders['x-frame-options'];
       delete responseHeaders['content-security-policy'];
+      delete responseHeaders['content-security-policy-report-only'];
+      delete responseHeaders['permissions-policy'];
+      delete responseHeaders['feature-policy'];
+      delete responseHeaders['x-content-security-policy'];
       
-      // Set CORS headers to allow browser requests
+      // Set CORS and resource policy headers to allow browser requests, screen-share & WASM workers
       responseHeaders['access-control-allow-origin'] = '*';
       responseHeaders['access-control-allow-methods'] = 'GET, POST, OPTIONS, PUT, DELETE';
       responseHeaders['access-control-allow-headers'] = '*';
+      responseHeaders['cross-origin-resource-policy'] = 'cross-origin';
+      responseHeaders['permissions-policy'] = 'display-capture=*, camera=*, microphone=*, autoplay=*, fullscreen=*';
 
       // Set COOP and COEP headers to enable SharedArrayBuffer/WebAssembly for Zoom inside the iframe
       responseHeaders['cross-origin-opener-policy'] = 'same-origin';
@@ -621,11 +650,22 @@ export default function handler(req, res) {
         responseHeaders['expires'] = '0';
       }
 
-      // Rewrite Location redirect headers to point to our proxy instead of zoom.us / subdomains
+      // Rewrite Location redirect headers cleanly without mutating Zoom query params (pass pwd via JS-readable cookie instead)
       if (responseHeaders['location']) {
         responseHeaders['location'] = responseHeaders['location']
           .replace(/^https:\/\/zoom\.us\//i, '/zoom/')
-          .replace(/^https:\/\/([a-z0-9\-]+)\.zoom\.us\//i, '/zoom-subdomain/$1/');
+          .replace(/^https:\/\/([a-z0-9.\-]+)\.zoom\.us\//i, '/zoom-subdomain/$1/');
+      }
+      if (queryParams.pwd) {
+        const rawPwd = Array.isArray(queryParams.pwd) ? queryParams.pwd[0] : String(queryParams.pwd);
+        const pwdCookie = `nnl_zoom_pwd=${encodeURIComponent(rawPwd)}; Path=/; Max-Age=1800; SameSite=None; Secure`;
+        if (Array.isArray(responseHeaders['set-cookie'])) {
+          responseHeaders['set-cookie'].push(pwdCookie);
+        } else if (typeof responseHeaders['set-cookie'] === 'string') {
+          responseHeaders['set-cookie'] = [responseHeaders['set-cookie'], pwdCookie];
+        } else {
+          responseHeaders['set-cookie'] = [pwdCookie];
+        }
       }
 
       // Strip domain parameter from Set-Cookie so the browser binds them to our domain
@@ -684,33 +724,27 @@ export default function handler(req, res) {
           // Bypass OWASP CSRFGuard domain verification check
           bodyString = bodyString.replace(/isValidDomain\(document\.domain,\s*[^)]+\)/g, 'true');
 
-          // 1. Rewrite absolute Zoom URLs in the response body to our proxy paths.
-          // IMPORTANT: JS/JSON files must get absolute origin URLs so Zoom's internal
-          // `new URL(someVar)` calls never throw "Invalid URL" (relative paths need a base).
-          // On Vercel we use the request origin; locally this is http://localhost:5173.
-          const requestOrigin = (req.headers['x-forwarded-proto'] ? `${req.headers['x-forwarded-proto']}://${req.headers['x-forwarded-host'] || req.headers['host']}` : `http://${req.headers['host']}`) || 'http://localhost:5173';
-          if (isJs || isJson) {
-            bodyString = bodyString
-              .replace(/https:\/\/([a-z0-9\-]+)\.zoom\.us/g, `${requestOrigin}/zoom-subdomain/$1`)
-              .replace(/https:\\\/\\\/([a-z0-9\-]+)\.zoom\.us/g, `${requestOrigin.replace(/\//g, '\\/')}\\/zoom-subdomain\\/$1`)
-              .replace(/https:\/\/zoom\.us/g, `${requestOrigin}/zoom`)
-              .replace(/https:\\\/\\\/zoom\.us/g, `${requestOrigin.replace(/\//g, '\\/')}\\/zoom`);
-          } else {
-            bodyString = bodyString
-              .replace(/https:\/\/([a-z0-9\-]+)\.zoom\.us/g, `${requestOrigin}/zoom-subdomain/$1`)
-              .replace(/https:\\\/\\\/([a-z0-9\-]+)\.zoom\.us/g, `${requestOrigin.replace(/\//g, '\\/')}\\/zoom-subdomain\\/$1`)
-              .replace(/https:\/\/zoom\.us/g, `${requestOrigin}/zoom`)
-              .replace(/https:\\\/\\\/zoom\.us/g, `${requestOrigin.replace(/\//g, '\\/')}\\/zoom`);
-          }
+          // 1. Rewrite absolute Zoom URLs (including multi-level subdomains) in the response body to our proxy paths.
+          const xfProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+          const xfHost = String(req.headers['x-forwarded-host'] || req.headers['host'] || '').split(',')[0].trim();
+          const requestOrigin = (xfProto && xfHost) ? `${xfProto}://${xfHost}` : (xfHost ? `http://${xfHost}` : 'http://localhost:5173');
+          bodyString = bodyString
+            .replace(/https:\/\/([a-z0-9.\-]+)\.zoom\.us/gi, `${requestOrigin}/zoom-subdomain/$1`)
+            .replace(/https:\\\/\\\/([a-z0-9.\-]+)\.zoom\.us/gi, `${requestOrigin.replace(/\//g, '\\/')}\\/zoom-subdomain\\/$1`)
+            .replace(/https:\/\/zoom\.us/gi, `${requestOrigin}/zoom`)
+            .replace(/https:\\\/\\\/zoom\.us/gi, `${requestOrigin.replace(/\//g, '\\/')}\\/zoom`);
 
           if (isHtml) {
-            // Force the browser to bypass cache for the security scripts
-            bodyString = bodyString.replace(/src=['"]\/csrf_js([^'"]*)['"]/gi, `src="/csrf_js$1&_cb=${Date.now()}"`);
+            // Force the browser to bypass cache for the security scripts without breaking query delimiter
+            bodyString = bodyString.replace(/src=(['"])\/csrf_js([^'"]*)\1/gi, (_m, q, rest) => {
+              const sep = rest.includes('?') ? '&' : '?';
+              return `src=${q}/csrf_js${rest}${sep}_cb=${Date.now()}${q}`;
+            });
 
             // 2. For HTML responses, inject header suppression CSS & our auto-joining script
             const cssOverrideTag = `<style id="nnl-zoom-suppress-header">
               .zm-header, #wc-header, .wc-header,
-              header, [class*="zm-header" i],
+              [class*="zm-header" i],
               [class*="meeting-info" i], [class*="header__content" i],
               [class*="meeting-header" i], .header__logo-container,
               .zoom-logo, .header-logo, .meeting-info-icon__container,

@@ -94,6 +94,12 @@
   ],
   "headers": [
     {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "Permissions-Policy", "value": "display-capture=*, camera=*, microphone=*, autoplay=*, fullscreen=*" }
+      ]
+    },
+    {
       "source": "/api/(.*)",
       "headers": [
         { "key": "Access-Control-Allow-Origin", "value": "*" },
