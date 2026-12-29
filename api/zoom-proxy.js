@@ -724,15 +724,20 @@ export default function handler(req, res) {
           // Bypass OWASP CSRFGuard domain verification check
           bodyString = bodyString.replace(/isValidDomain\(document\.domain,\s*[^)]+\)/g, 'true');
 
-          // 1. Rewrite absolute Zoom URLs (including multi-level subdomains) in the response body to our proxy paths.
+          // 1. Rewrite absolute Zoom HTTPS & WSS URLs (including multi-level subdomains) in the response body to our proxy paths.
           const xfProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
           const xfHost = String(req.headers['x-forwarded-host'] || req.headers['host'] || '').split(',')[0].trim();
           const requestOrigin = (xfProto && xfHost) ? `${xfProto}://${xfHost}` : (xfHost ? `http://${xfHost}` : 'http://localhost:5173');
+          const wsOrigin = requestOrigin.replace(/^http:/i, 'ws:').replace(/^https:/i, 'wss:');
           bodyString = bodyString
             .replace(/https:\/\/([a-z0-9.\-]+)\.zoom\.us/gi, `${requestOrigin}/zoom-subdomain/$1`)
             .replace(/https:\\\/\\\/([a-z0-9.\-]+)\.zoom\.us/gi, `${requestOrigin.replace(/\//g, '\\/')}\\/zoom-subdomain\\/$1`)
             .replace(/https:\/\/zoom\.us/gi, `${requestOrigin}/zoom`)
-            .replace(/https:\\\/\\\/zoom\.us/gi, `${requestOrigin.replace(/\//g, '\\/')}\\/zoom`);
+            .replace(/https:\\\/\\\/zoom\.us/gi, `${requestOrigin.replace(/\//g, '\\/')}\\/zoom`)
+            .replace(/wss:\/\/([a-z0-9.\-]+)\.zoom\.us/gi, `${wsOrigin}/zoom-subdomain/$1`)
+            .replace(/wss:\\\/\\\/([a-z0-9.\-]+)\.zoom\.us/gi, `${wsOrigin.replace(/\//g, '\\/')}\\/zoom-subdomain\\/$1`)
+            .replace(/wss:\/\/zoom\.us/gi, `${wsOrigin}/zoom`)
+            .replace(/wss:\\\/\\\/zoom\.us/gi, `${wsOrigin.replace(/\//g, '\\/')}\\/zoom`);
 
           if (isHtml) {
             // Force the browser to bypass cache for the security scripts without breaking query delimiter

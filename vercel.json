@@ -94,6 +94,22 @@
   ],
   "headers": [
     {
+      "source": "/",
+      "headers": [
+        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
+        { "key": "Cross-Origin-Embedder-Policy", "value": "credentialless" },
+        { "key": "Permissions-Policy", "value": "display-capture=*, camera=*, microphone=*, autoplay=*, fullscreen=*" }
+      ]
+    },
+    {
+      "source": "/index.html",
+      "headers": [
+        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
+        { "key": "Cross-Origin-Embedder-Policy", "value": "credentialless" },
+        { "key": "Permissions-Policy", "value": "display-capture=*, camera=*, microphone=*, autoplay=*, fullscreen=*" }
+      ]
+    },
+    {
       "source": "/(.*)",
       "headers": [
         { "key": "Permissions-Policy", "value": "display-capture=*, camera=*, microphone=*, autoplay=*, fullscreen=*" }
